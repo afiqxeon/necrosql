@@ -111,124 +111,26 @@ const HTML_PAGE = `<!DOCTYPE html>
           <p class="text-xs text-zinc-400">Kiroween 2026 (Resurrection) | Live PostgreSQL 16 Oracle vs Precision-Safe TypeScript</p>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <button onclick="runPbt('naive')" id="btn-naive" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold transition">
-          Run Naive Float PBT (Catch Bug)
-        </button>
-        <button onclick="runPbt('resurrected')" id="btn-resurrected" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition">
-          Run Resurrected Decimal PBT (1,000 Runs)
-        </button>
+      <div class="flex items-center gap-2">
+        <span class="flex items-center gap-1.5 rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-400">🟢 PostgreSQL 16 Oracle Connected</span>
       </div>
     </div>
   </header>
 
+  <div class="border-b border-zinc-800 bg-zinc-900/50 px-6 py-2">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+      <span class="font-semibold uppercase tracking-wider text-zinc-500">Flow:</span>
+      <span class="text-zinc-300">1. Select or paste Legacy SQL</span>
+      <span class="text-zinc-600">&#8594;</span>
+      <span class="text-zinc-300">2. Inspect EARS Spec &amp; Resurrected TS</span>
+      <span class="text-zinc-600">&#8594;</span>
+      <span class="text-zinc-300">3. Prove Equivalence vs PostgreSQL 16 (PBT)</span>
+    </div>
+  </div>
+
   <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
-    <!-- Telemetry Banner -->
-    <section id="pbt-banner" class="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400">Differential PBT Oracle Telemetry</h2>
-          <p id="pbt-status" class="text-lg font-bold text-zinc-200 mt-1">Ready. Click a verification button above to fire randomized edge-case inputs against PostgreSQL 16.</p>
-        </div>
-        <div class="text-right">
-          <div class="text-xs text-zinc-400">Equivalence Score</div>
-          <div id="pbt-score" class="text-2xl font-mono font-bold text-emerald-400">—</div>
-        </div>
-      </div>
-      <pre id="pbt-detail" class="hidden mt-4 p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
-    </section>
 
-    <!-- Interactive Live Edge-Case Playground -->
-    <section class="mb-6 rounded-xl border border-slate-800 bg-[#111827]/90 p-4">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Interactive Live Oracle Sandbox
-          </p>
-          <div class="mt-2 flex flex-wrap items-center gap-3">
-            <label class="flex flex-col text-xs text-slate-300">
-              <span class="mb-1 text-[11px] text-slate-400">Hours</span>
-              <input
-                id="inp-hours"
-                type="text"
-                value="35.80"
-                class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
-              />
-            </label>
-            <label class="flex flex-col text-xs text-slate-300">
-              <span class="mb-1 text-[11px] text-slate-400">Hourly Rate ($)</span>
-              <input
-                id="inp-rate"
-                type="text"
-                value="17.69"
-                class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
-              />
-            </label>
-            <label class="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-              <input
-                id="inp-holiday"
-                type="checkbox"
-                class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-emerald-500"
-              />
-              <span>Holiday (2.0x OT)</span>
-            </label>
-            <button
-              id="btn-compare-live"
-              onclick="runSingleCompare()"
-              class="mt-4 rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
-            >
-              Compare Live
-            </button>
-          </div>
-        </div>
-
-        <!-- Preset cepat 1-klik untuk Juri -->
-        <div class="flex flex-wrap gap-2">
-          <button
-            onclick="applyPreset('35.80', '17.69', false)"
-            class="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-rose-500 hover:text-white"
-          >
-            Preset: Float Drift Bug
-          </button>
-          <button
-            onclick="applyPreset('45.50', '28.75', true)"
-            class="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-emerald-500 hover:text-white"
-          >
-            Preset: Holiday Overtime
-          </button>
-          <button
-            onclick="applyPreset('-5', '20.00', false)"
-            class="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-300 hover:border-amber-500 hover:text-white"
-          >
-            Preset: Invalid Guard (≤ 0)
-          </button>
-        </div>
-      </div>
-
-      <!-- Hasil Perbandingan 3 Kolom -->
-      <div id="live-compare-result" class="mt-4 hidden grid-cols-1 gap-3 border-t border-slate-800 pt-3 md:grid-cols-3">
-        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-          <div class="mb-1 text-[11px] font-sans font-semibold text-amber-400">PostgreSQL 16 (Legacy Oracle)</div>
-          <div id="res-oracle" class="text-slate-200"></div>
-        </div>
-        <div id="card-naive" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-          <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
-            <span class="text-slate-300">Naive JS Float</span>
-            <span id="badge-naive"></span>
-          </div>
-          <div id="res-naive" class="text-slate-200"></div>
-        </div>
-        <div id="card-resurrected" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-          <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
-            <span class="text-emerald-400">Resurrected Decimal.js</span>
-            <span id="badge-resurrected"></span>
-          </div>
-          <div id="res-resurrected" class="text-slate-200"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3-Column Comparison -->
+    <!-- Steps 1–3: Pipeline Grid -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
         <!-- Header Panel 1 -->
@@ -242,7 +144,7 @@ const HTML_PAGE = `<!DOCTYPE html>
             >
               <option value="payroll_1998.sql">payroll_1998.sql</option>
             </select>
-            <label class="cursor-pointer rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-amber-400 hover:text-white">
+            <label class="cursor-pointer rounded border border-zinc-700 bg-zinc-800/60 px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white">
               Upload .sql
               <input id="inp-sql-file" type="file" accept=".sql,.txt" class="hidden" onchange="handleSqlUpload(event)" />
             </label>
@@ -266,9 +168,9 @@ const HTML_PAGE = `<!DOCTYPE html>
       </div>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
-        <div class="flex items-center justify-between mb-3">
+        <div class="mb-3">
           <h3 class="text-sm font-bold text-purple-400">2. Deterministic AST & EARS Spec</h3>
-          <span id="ast-badge" class="text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Loading...</span>
+          <span id="ast-badge" class="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Loading...</span>
         </div>
         <div id="ast-content" class="space-y-3 overflow-auto max-h-[460px] flex-1 text-xs"></div>
       </div>
@@ -290,13 +192,133 @@ const HTML_PAGE = `<!DOCTYPE html>
             </button>
             <button
               onclick="downloadResurrectedTs()"
-              class="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+              class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
             >
               Download .ts
             </button>
           </div>
         </div>
         <pre id="ts-code" class="text-xs font-mono text-zinc-300 bg-zinc-950 p-3 rounded-lg overflow-auto max-h-[460px] flex-1"></pre>
+      </div>
+    </section>
+
+    <!-- Step 4: Live PostgreSQL 16 Verification -->
+    <section class="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">4. Live PostgreSQL 16 Verification</h2>
+        <div class="flex items-center gap-3">
+          <button onclick="runPbt('naive')" id="btn-naive" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold transition">
+            Run Naive Float PBT (Catch Bug)
+          </button>
+          <button onclick="runPbt('resurrected')" id="btn-resurrected" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition">
+            Run Resurrected Decimal PBT (1,000 Runs)
+          </button>
+        </div>
+      </div>
+
+      <!-- Telemetry Banner -->
+      <div id="pbt-banner" class="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400">Differential PBT Oracle Telemetry</h2>
+            <p id="pbt-status" class="text-lg font-bold text-zinc-200 mt-1">Ready. Click a PBT button above to fire randomized edge-case inputs against PostgreSQL 16.</p>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-zinc-400">Equivalence Score</div>
+            <div id="pbt-score" class="text-2xl font-mono font-bold text-emerald-400">—</div>
+          </div>
+        </div>
+        <pre id="pbt-detail" class="hidden mt-4 p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
+      </div>
+
+      <!-- Interactive Live Oracle Sandbox -->
+      <div class="rounded-xl border border-slate-800 bg-[#111827]/90 p-4">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Interactive Live Oracle Sandbox
+            </p>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+              <label class="flex flex-col text-xs text-slate-300">
+                <span class="mb-1 text-[11px] text-slate-400">Hours</span>
+                <input
+                  id="inp-hours"
+                  type="text"
+                  value="35.80"
+                  class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label class="flex flex-col text-xs text-slate-300">
+                <span class="mb-1 text-[11px] text-slate-400">Hourly Rate ($)</span>
+                <input
+                  id="inp-rate"
+                  type="text"
+                  value="17.69"
+                  class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </label>
+              <label class="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+                <input
+                  id="inp-holiday"
+                  type="checkbox"
+                  class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-emerald-500"
+                />
+                <span>Holiday (2.0x OT)</span>
+              </label>
+              <button
+                id="btn-compare-live"
+                onclick="runSingleCompare()"
+                class="mt-4 rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+              >
+                Compare Live
+              </button>
+            </div>
+          </div>
+
+          <!-- Preset buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button
+              onclick="applyPreset('35.80', '17.69', false)"
+              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-rose-500 hover:text-white"
+            >
+              Preset: Float Drift Bug
+            </button>
+            <button
+              onclick="applyPreset('45.50', '28.75', true)"
+              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-emerald-500 hover:text-white"
+            >
+              Preset: Holiday Overtime
+            </button>
+            <button
+              onclick="applyPreset('-5', '20.00', false)"
+              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-amber-500 hover:text-white"
+            >
+              Preset: Invalid Guard (≤ 0)
+            </button>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div id="live-compare-result" class="mt-4 hidden grid-cols-1 gap-3 border-t border-slate-800 pt-3 md:grid-cols-3">
+          <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
+            <div class="mb-1 text-[11px] font-sans font-semibold text-amber-400">PostgreSQL 16 (Legacy Oracle)</div>
+            <div id="res-oracle" class="text-slate-200"></div>
+          </div>
+          <div id="card-naive" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
+            <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
+              <span class="text-slate-300">Naive JS Float</span>
+              <span id="badge-naive"></span>
+            </div>
+            <div id="res-naive" class="text-slate-200"></div>
+          </div>
+          <div id="card-resurrected" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
+            <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
+              <span class="text-emerald-400">Resurrected Decimal.js</span>
+              <span id="badge-resurrected"></span>
+            </div>
+            <div id="res-resurrected" class="text-slate-200"></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
