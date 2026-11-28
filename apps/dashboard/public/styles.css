@@ -1,3 +1,13 @@
+/* ==========================================================================
+   NecroSQL — Modern Light Enterprise SaaS Theme
+   ========================================================================== */
+
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Scrollbar (Light Mode) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -6,21 +16,359 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #94a3b8;
 }
-
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
+/* Code wrapping rules */
 pre,
 code {
   white-space: pre-wrap !important;
   word-break: break-word !important;
   overflow-x: hidden !important;
+}
+
+/* Base Typography & Page Background */
+html,
+body {
+  font-family: var(--font-sans) !important;
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+pre,
+code,
+textarea,
+.font-mono,
+#pbt-score,
+#res-oracle,
+#res-naive,
+#res-resurrected,
+#inp-hours,
+#inp-rate,
+#ast-badge,
+#ts-filename-badge,
+#corpus-switcher {
+  font-family: var(--font-mono) !important;
+}
+
+/* Top Header */
+body > header {
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+
+body > header h1 {
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+body > header p {
+  color: #64748b !important;
+}
+
+/* Status Badge: PostgreSQL 16 Oracle Connected */
+body > header span.rounded-full {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+  font-weight: 600 !important;
+}
+
+/* Guided Flow Bar */
+body > div.border-b {
+  background-color: #f1f5f9 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+body > div.border-b .text-zinc-500 {
+  color: #64748b !important;
+}
+
+body > div.border-b .text-zinc-300 {
+  color: #334155 !important;
+  font-weight: 500 !important;
+}
+
+body > div.border-b .text-zinc-600 {
+  color: #94a3b8 !important;
+}
+
+/* Main Cards & Panels (3-column pipeline + Step 4 container) */
+main > section.grid > div,
+main > section.rounded-xl {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Column & Section Headings */
+main > section.grid > div:nth-child(1) h2 {
+  color: #b45309 !important;
+}
+
+main > section.grid > div:nth-child(2) h3 {
+  color: #6d28d9 !important;
+}
+
+main > section.grid > div:nth-child(3) h2 {
+  color: #047857 !important;
+}
+
+main > section.rounded-xl > div:first-child {
+  border-bottom-color: #e2e8f0 !important;
+}
+
+main > section.rounded-xl > div:first-child h2 {
+  color: #0f172a !important;
+}
+
+/* Metadata Badges */
+#ast-badge,
+#ts-filename-badge {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+/* Status Line under SQL Editor */
+#resurrect-status {
+  color: #475569 !important;
+}
+#resurrect-status .text-slate-400 {
+  color: #475569 !important;
+}
+#resurrect-status .text-slate-200 {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+}
+#resurrect-status .text-emerald-400 {
+  color: #059669 !important;
+  font-weight: 600 !important;
+}
+#resurrect-status .text-rose-400 {
+  color: #e11d48 !important;
+  font-weight: 600 !important;
+}
+
+/* High-Contrast Dark-Slate Code Editors (Column 1 & Column 3) */
+#sql-editor,
+#ts-code {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-radius: 8px !important;
+  border: 1px solid #1e293b !important;
+}
+
+#sql-editor:focus {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+}
+
+/* Column 2: EARS Spec & CFG Nodes (Clean Light Cards) */
+#ast-content .text-purple-300 {
+  color: #4f46e5 !important;
+}
+
+#ast-content .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+#ast-content > div.font-mono {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-left: 3px solid #6366f1 !important;
+  color: #1e293b !important;
+  border-radius: 8px !important;
+}
+
+#ast-content > div.font-mono .text-sky-400 {
+  color: #4f46e5 !important;
+  font-weight: 600 !important;
+}
+
+#ast-content > div.font-mono .text-zinc-300 {
+  color: #334155 !important;
+}
+
+/* Primary CTAs */
+#btn-resurrect-sql {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+  border: 1px solid #4338ca !important;
+  box-shadow: 0 1px 2px rgba(79, 70, 229, 0.2) !important;
+}
+#btn-resurrect-sql:hover {
+  background-color: #4338ca !important;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3) !important;
+}
+
+#btn-naive {
+  background-color: #e11d48 !important;
+  color: #ffffff !important;
+}
+#btn-naive:hover {
+  background-color: #be123c !important;
+}
+
+#btn-resurrected {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+#btn-resurrected:hover {
+  background-color: #047857 !important;
+}
+
+#btn-compare-live {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+#btn-compare-live:hover {
+  background-color: #4338ca !important;
+}
+
+/* Secondary Utility Buttons */
+main label.cursor-pointer:has(#inp-sql-file),
+#btn-copy-ts,
+button[onclick="downloadResurrectedTs()"],
+button[onclick^="applyPreset"] {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+main label.cursor-pointer:has(#inp-sql-file):hover,
+#btn-copy-ts:hover,
+button[onclick="downloadResurrectedTs()"]:hover,
+button[onclick^="applyPreset"]:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+#btn-copy-ts.border-emerald-500 {
+  border-color: #059669 !important;
+  color: #059669 !important;
+  background-color: #ecfdf5 !important;
+}
+
+/* Inputs & Select */
+#corpus-switcher,
+#inp-hours,
+#inp-rate {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+#corpus-switcher:focus,
+#inp-hours:focus,
+#inp-rate:focus {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+}
+
+/* Step 4: Telemetry Banner & Sandbox Sub-panels */
+#pbt-banner,
+main > section.rounded-xl > div.rounded-xl.border-slate-800 {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+#pbt-banner h2,
+#pbt-banner .text-zinc-400,
+main > section.rounded-xl p.text-slate-400,
+main > section.rounded-xl label.text-slate-300,
+main > section.rounded-xl span.text-slate-400 {
+  color: #475569 !important;
+}
+
+#pbt-status {
+  color: #0f172a !important;
+}
+#pbt-status.text-amber-400 {
+  color: #b45309 !important;
+}
+#pbt-status.text-emerald-400 {
+  color: #059669 !important;
+}
+#pbt-status.text-rose-400 {
+  color: #e11d48 !important;
+}
+
+#pbt-score {
+  color: #059669 !important;
+}
+#pbt-score.text-rose-400 {
+  color: #e11d48 !important;
+}
+
+#pbt-detail {
+  background-color: #0f172a !important;
+  color: #fde68a !important;
+  border: 1px solid #1e293b !important;
+}
+
+/* Live Compare Result Cards */
+#live-compare-result {
+  border-top-color: #e2e8f0 !important;
+}
+
+#live-compare-result > div {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+#res-oracle,
+#res-naive,
+#res-resurrected {
+  color: #0f172a !important;
+  font-weight: 500 !important;
+}
+
+#live-compare-result .text-amber-400 {
+  color: #b45309 !important;
+}
+
+#live-compare-result .text-slate-300 {
+  color: #334155 !important;
+}
+
+#live-compare-result .text-emerald-400 {
+  color: #059669 !important;
+}
+
+/* Dynamic Drift / Match States */
+#card-naive.border-rose-500\/50,
+#card-resurrected.border-rose-500\/50 {
+  background-color: #fff1f2 !important;
+  border-color: #fda4af !important;
+}
+
+#card-resurrected.border-emerald-500\/50 {
+  background-color: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+}
+
+#badge-naive .text-rose-400,
+#badge-resurrected .text-rose-400 {
+  background-color: #ffe4e6 !important;
+  color: #be123c !important;
+  font-weight: 600 !important;
+}
+
+#badge-naive .text-emerald-400,
+#badge-resurrected .text-emerald-400 {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+  font-weight: 600 !important;
 }
