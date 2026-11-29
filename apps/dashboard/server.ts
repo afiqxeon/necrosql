@@ -344,44 +344,46 @@ const HTML_PAGE = `<!DOCTYPE html>
     <!-- Steps 1–3: Pipeline Grid -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
-        <!-- Header Panel 1 & Top Input-Source Bar -->
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-amber-400">1. Corpse Code (PL/pgSQL)</h2>
-          <label id="lbl-upload-sql" class="cursor-pointer rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white">
-            Upload .sql
-            <input id="inp-sql-file" type="file" accept=".sql,.txt" class="hidden" onchange="handleSqlUpload(event)" />
-          </label>
-        </div>
+        <!-- Header Panel 1: Standardized 2-Row Layout -->
+        <div class="col-card-header">
+          <div class="col-header-row1">
+            <h2 class="text-sm font-bold text-amber-400 whitespace-nowrap">1. Corpse Code (PL/pgSQL)</h2>
+            <label id="lbl-upload-sql" class="cursor-pointer rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white shrink-0">
+              Upload .sql
+              <input id="inp-sql-file" type="file" accept=".sql,.txt" class="hidden" onchange="handleSqlUpload(event)" />
+            </label>
+          </div>
 
-        <div id="demo-samples-section" class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-          <label for="demo-sample-select" class="shrink-0 text-[11px] font-semibold text-slate-600">
-            Demo Sample:
-          </label>
-          <select
-            id="demo-sample-select"
-            class="min-w-0 flex-1 truncate rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="0">payroll_1998.sql (Live PG16 Oracle)</option>
-            <option value="1">invoice_tax_1998.sql (Live PG16 Oracle)</option>
-            <option value="2">loan_interest_1998.sql (Live PG16 Oracle)</option>
-          </select>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <button
-              id="btn-preview-sample"
-              type="button"
-              onclick="previewSelectedSample()"
-              class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+          <div id="demo-samples-section" class="col-header-row2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+            <label for="demo-sample-select" class="shrink-0 text-[11px] font-semibold text-slate-600">
+              Demo Sample:
+            </label>
+            <select
+              id="demo-sample-select"
+              class="min-w-0 flex-1 truncate rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
             >
-              Preview
-            </button>
-            <button
-              id="btn-apply-sample"
-              type="button"
-              onclick="applySelectedSample()"
-              class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
-            >
-              Apply
-            </button>
+              <option value="0">payroll_1998.sql (Live PG16 Oracle)</option>
+              <option value="1">invoice_tax_1998.sql (Live PG16 Oracle)</option>
+              <option value="2">loan_interest_1998.sql (Live PG16 Oracle)</option>
+            </select>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                id="btn-preview-sample"
+                type="button"
+                onclick="previewSelectedSample()"
+                class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                Preview
+              </button>
+              <button
+                id="btn-apply-sample"
+                type="button"
+                onclick="applySelectedSample()"
+                class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+              >
+                Apply
+              </button>
+            </div>
           </div>
         </div>
 
@@ -391,7 +393,7 @@ const HTML_PAGE = `<!DOCTYPE html>
           spellcheck="false"
           oninput="syncColumn1Controls()"
           placeholder="-- Paste your legacy PostgreSQL / PL/pgSQL stored procedure here, or click &quot;Upload .sql&quot;.&#10;-- Supported format: CREATE [OR REPLACE] FUNCTION ... LANGUAGE plpgsql (NUMERIC / ROUND / IF-ELSIF logic)."
-          class="min-h-[380px] h-[380px] flex-1 w-full resize-none rounded-lg border border-slate-800 bg-black/80 p-3 font-mono text-xs leading-relaxed text-slate-200 focus:border-amber-500 focus:outline-none"
+          class="w-full resize-none rounded-lg border border-slate-800 bg-black/80 font-mono text-slate-200 focus:border-amber-500 focus:outline-none"
         ></textarea>
         <p id="resurrect-status" class="mt-2 text-[11px] text-slate-400"></p>
 
@@ -415,78 +417,83 @@ const HTML_PAGE = `<!DOCTYPE html>
       </div>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
-        <div class="mb-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-sm font-bold text-purple-400">2. Deterministic AST & EARS Spec</h3>
+        <!-- Header Panel 2: Standardized 2-Row Layout -->
+        <div class="col-card-header">
+          <div class="col-header-row1">
+            <h3 class="text-sm font-bold text-purple-400 whitespace-nowrap">2. AST &amp; EARS Spec</h3>
             <span class="kiro-pill kiro-pill--ears">Kiro EARS Spec</span>
           </div>
-          <span id="ast-badge" class="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Awaiting SQL</span>
+          <div class="col-header-row2">
+            <span id="ast-badge" class="inline-block text-xs px-2.5 py-1 rounded bg-zinc-800 text-zinc-300">Awaiting SQL</span>
+          </div>
         </div>
-        <div id="ast-empty-state" class="min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+        <div id="ast-empty-state" class="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
           <div class="mb-2 text-2xl opacity-75">🧬</div>
           <p class="max-w-[260px] text-xs leading-relaxed text-slate-500">
             Awaiting legacy SQL input. Paste/upload a .sql file or apply a sample in Step 1, then click <strong>Resurrect SQL</strong>.
           </p>
         </div>
-        <div id="ast-loading-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
+        <div id="ast-loading-state" class="hidden flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
           <div class="pipeline-spinner pipeline-spinner--indigo mb-3" aria-hidden="true"></div>
           <p class="text-xs font-semibold text-slate-700">Validating in PostgreSQL 16 &amp; extracting AST...</p>
           <div class="mt-3 h-1.5 w-48 overflow-hidden rounded-full bg-slate-200">
             <div class="pipeline-bar pipeline-bar--indigo"></div>
           </div>
         </div>
-        <div id="ast-content" class="hidden space-y-3 overflow-auto max-h-[460px] flex-1 text-xs"></div>
+        <div id="ast-content" class="hidden space-y-3 text-xs"></div>
       </div>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
-        <!-- Header Panel 3 -->
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-bold text-emerald-400">3. Resurrected Service (Decimal.js + Zod)</h2>
+        <!-- Header Panel 3: Standardized 2-Row Layout -->
+        <div class="col-card-header">
+          <div class="col-header-row1">
+            <h2 class="text-sm font-bold text-emerald-400 whitespace-nowrap">3. Resurrected TS</h2>
             <span class="kiro-pill kiro-pill--steering">Kiro Steering: Zero-Float</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span id="ts-filename-badge" class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+          <div class="col-header-row2">
+            <span id="ts-filename-badge" class="rounded bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300">
               —
             </span>
-            <button
-              id="btn-copy-ts"
-              onclick="copyResurrectedTs()"
-              disabled
-              class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Copy .ts
-            </button>
-            <button
-              id="btn-download-ts"
-              onclick="downloadResurrectedTs()"
-              disabled
-              class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Download .ts
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                id="btn-copy-ts"
+                onclick="copyResurrectedTs()"
+                disabled
+                class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Copy .ts
+              </button>
+              <button
+                id="btn-download-ts"
+                onclick="downloadResurrectedTs()"
+                disabled
+                class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Download .ts
+              </button>
+            </div>
           </div>
         </div>
-        <div id="ts-empty-state" class="min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+        <div id="ts-empty-state" class="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
           <div class="mb-2 text-2xl opacity-75">⚡</div>
           <p class="max-w-[260px] text-xs leading-relaxed text-slate-500">
             Awaiting legacy SQL input. Paste/upload a .sql file or apply a sample in Step 1, then click <strong>Resurrect SQL</strong>.
           </p>
         </div>
-        <div id="ts-queued-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+        <div id="ts-queued-state" class="hidden flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
           <div class="mb-2 text-xl opacity-75">⏳</div>
           <p class="max-w-[260px] text-xs font-medium leading-relaxed text-slate-500">
             Waiting for EARS Spec to synthesize TypeScript...
           </p>
         </div>
-        <div id="ts-loading-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
+        <div id="ts-loading-state" class="hidden flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
           <div class="pipeline-spinner pipeline-spinner--emerald mb-3" aria-hidden="true"></div>
           <p class="text-xs font-semibold text-slate-700">Synthesizing Decimal.js + Zod service...</p>
           <div class="mt-3 h-1.5 w-48 overflow-hidden rounded-full bg-slate-200">
             <div class="pipeline-bar pipeline-bar--emerald"></div>
           </div>
         </div>
-        <pre id="ts-code" class="hidden text-xs font-mono text-zinc-300 bg-zinc-950 p-3 rounded-lg overflow-auto max-h-[460px] flex-1"></pre>
+        <pre id="ts-code" class="hidden font-mono text-zinc-300 bg-zinc-950 rounded-lg"></pre>
       </div>
     </section>
 

@@ -260,18 +260,58 @@ main > section.rounded-xl > div:first-child h2 {
   font-weight: 600 !important;
 }
 
+/* Standardized 2-Row Column Headers */
+.col-card-header {
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.col-header-row1 {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.col-header-row2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
 /* High-Contrast Dark-Slate Code Editors (Column 1 & Column 3) */
 #sql-editor,
 #ts-code {
   background-color: #0f172a !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   border: 1px solid #1e293b !important;
+  padding: 16px !important;
+  line-height: 1.55 !important;
+  font-size: 0.85rem !important;
+  scrollbar-width: thin;
+  scrollbar-color: #475569 #0f172a;
+}
+
+#sql-editor::-webkit-scrollbar-track,
+#ts-code::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+#sql-editor::-webkit-scrollbar-thumb,
+#ts-code::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 9999px;
 }
 
 #sql-editor {
-  min-height: 380px !important;
-  height: 380px;
-  flex: 1 1 auto;
   color: #fde68a !important;
   caret-color: #f59e0b !important;
   border-left: 3px solid #f59e0b !important;
@@ -285,14 +325,31 @@ main > section.rounded-xl > div:first-child h2 {
 #ts-code {
   color: #a7f3d0 !important;
   border-left: 3px solid #10b981 !important;
+  overflow: auto !important;
 }
 
+#sql-editor,
 #ast-empty-state,
 #ast-loading-state,
+#ast-content,
 #ts-empty-state,
 #ts-queued-state,
-#ts-loading-state {
-  min-height: 380px !important;
+#ts-loading-state,
+#ts-code {
+  height: 420px !important;
+  min-height: 420px !important;
+  max-height: 420px !important;
+  flex: none !important;
+}
+
+#ast-content {
+  overflow-y: auto !important;
+  padding-right: 4px !important;
+}
+
+#ast-content > div:first-child {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
 }
 
 #ast-loading-state.hidden,
