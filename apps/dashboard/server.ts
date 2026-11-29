@@ -274,10 +274,10 @@ const HTML_PAGE = `<!DOCTYPE html>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NecroSQL — Necromancy Lab Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e1b4b'/%3E%3Cstop offset='100%25' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cellipse cx='16' cy='9' rx='8' ry='2.8' fill='none' stroke='%23fde68a' stroke-width='2'/%3E%3Cpath d='M8 9v7c0 1.55 3.58 2.8 8 2.8' fill='none' stroke='%23fde68a' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M24 9v5' fill='none' stroke='%23fde68a' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M8 16v6c0 1.55 3.58 2.8 8 2.8' fill='none' stroke='%23fde68a' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M21.5 15L17.5 21H21L19.5 26.5L25 20H21.2L21.5 15Z' fill='%23a7f3d0'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
