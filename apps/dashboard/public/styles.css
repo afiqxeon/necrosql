@@ -693,6 +693,78 @@ main > section.rounded-xl span.text-slate-400 {
   font-weight: 700;
 }
 
+/* Header "How To" Button & Guide Modal */
+.howto-btn {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+.howto-btn:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+.howto-q-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.howto-backdrop {
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.howto-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: 1px;
+}
+
+.howto-step-badge--amber {
+  background-color: #f59e0b;
+}
+
+.howto-step-badge--indigo {
+  background-color: #6366f1;
+}
+
+.howto-step-badge--rose {
+  background-color: #e11d48;
+}
+
+.howto-step-badge--emerald {
+  background-color: #059669;
+}
+
+#btn-howto-got-it {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+#btn-howto-got-it:hover {
+  background-color: #4338ca !important;
+}
+
 /* Live Compare Result Cards */
 #live-compare-result {
   border-top-color: #e2e8f0 !important;

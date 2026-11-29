@@ -301,7 +301,16 @@ const HTML_PAGE = `<!DOCTYPE html>
           <p class="mt-0.5 text-xs text-zinc-400">Live PostgreSQL 16 Oracle vs Precision-Safe TypeScript</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2.5">
+        <button
+          id="btn-how-to"
+          type="button"
+          onclick="openHowToModal()"
+          class="howto-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition"
+        >
+          <span class="howto-q-circle" aria-hidden="true">?</span>
+          <span>How To</span>
+        </button>
         <span class="pg-status-badge flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
           <span class="pg-pulse-dot" aria-hidden="true"></span>
           <span>PostgreSQL 16 Oracle Connected</span>
@@ -605,11 +614,115 @@ const HTML_PAGE = `<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- How To Guide Modal -->
+  <div
+    id="howto-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="howto-modal-title"
+    onclick="if (event.target === this) closeHowToModal()"
+    class="howto-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4"
+  >
+    <div class="flex max-h-[88vh] w-full max-w-xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+        <div>
+          <h2 id="howto-modal-title" class="text-base font-bold text-slate-900">How to Use NecroSQL</h2>
+          <p class="mt-0.5 text-xs text-slate-500">From 1998 PL/pgSQL to mathematically verified TypeScript in 4 steps.</p>
+        </div>
+        <button
+          id="btn-howto-close"
+          type="button"
+          onclick="closeHowToModal()"
+          class="rounded-md px-2 py-1 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+          aria-label="Close How To modal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-3 overflow-auto p-6">
+        <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <span class="howto-step-badge howto-step-badge--amber">1</span>
+          <div class="text-xs leading-relaxed text-slate-700">
+            <div class="font-semibold text-slate-900">Load Legacy SQL</div>
+            <p class="mt-0.5 text-slate-600">
+              Select a 1998 benchmark (<code class="font-mono text-slate-800">payroll_1998.sql</code>, <code class="font-mono text-slate-800">invoice_tax_1998.sql</code>, or <code class="font-mono text-slate-800">loan_interest_1998.sql</code>) and click <strong>Apply</strong>—or upload/paste your own PL/pgSQL procedure.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <span class="howto-step-badge howto-step-badge--indigo">2</span>
+          <div class="text-xs leading-relaxed text-slate-700">
+            <div class="font-semibold text-slate-900">Resurrect SQL</div>
+            <p class="mt-0.5 text-slate-600">
+              Click <strong>Resurrect SQL</strong>. NecroSQL validates syntax in Live PostgreSQL 16, extracts deterministic AST &amp; <strong>Kiro EARS</strong> specs (Column 2), and synthesizes a zero-float <code class="font-mono text-slate-800">Decimal.js</code> + <code class="font-mono text-slate-800">Zod</code> service via <strong>Kiro Steering</strong> (Column 3).
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <span class="howto-step-badge howto-step-badge--rose">3</span>
+          <div class="text-xs leading-relaxed text-slate-700">
+            <div class="font-semibold text-slate-900">Expose Float Drift</div>
+            <p class="mt-0.5 text-slate-600">
+              In the <strong>Live Proof Lab</strong>, click <strong>1. Expose Bug: Naive Float PBT</strong> to watch <code class="font-mono text-slate-800">fast-check</code> isolate a real 1-cent IEEE-754 rounding drift against PostgreSQL 16.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <span class="howto-step-badge howto-step-badge--emerald">4</span>
+          <div class="text-xs leading-relaxed text-slate-700">
+            <div class="font-semibold text-slate-900">Prove Zero Drift</div>
+            <p class="mt-0.5 text-slate-600">
+              Click <strong>2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)</strong> to verify 1,000/1,000 randomized edge cases match Live PostgreSQL 16 with <code class="font-mono font-semibold text-emerald-700">100.0000%</code> equivalence.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end border-t border-slate-200 px-6 py-3.5">
+        <button
+          id="btn-howto-got-it"
+          type="button"
+          onclick="closeHowToModal()"
+          class="rounded-lg px-4 py-1.5 text-xs font-semibold text-white transition"
+        >
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let activeSqlFilename = "custom_legacy.sql";
     const corpusStore = {};
     let workspaceSamples = [];
     let activeModalSample = null;
+
+    function openHowToModal() {
+      const modal = document.getElementById("howto-modal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeHowToModal() {
+      const modal = document.getElementById("howto-modal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeHowToModal();
+        closeSampleModal();
+      }
+    });
 
     function setOutputEmptyState(isEmpty) {
       const astEmpty = document.getElementById("ast-empty-state");
