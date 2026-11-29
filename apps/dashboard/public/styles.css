@@ -75,12 +75,82 @@ body > header p {
   color: #64748b !important;
 }
 
+/* Brand Icon Badge & Header Hierarchy */
+.brand-icon-box {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1e1b4b, #4338ca);
+  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.25);
+}
+
+.brand-event-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
 /* Status Badge: PostgreSQL 16 Oracle Connected */
-body > header span.rounded-full {
+.pg-status-badge {
   background-color: #ecfdf5 !important;
   color: #047857 !important;
   border: 1px solid #a7f3d0 !important;
   font-weight: 600 !important;
+}
+
+@keyframes pgPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+  }
+}
+
+.pg-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #10b981;
+  animation: pgPulse 2s ease-in-out infinite;
+}
+
+/* Flow Bar Numbered Step Badges */
+.flow-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.flow-step-num--amber {
+  background-color: #f59e0b;
+}
+
+.flow-step-num--indigo {
+  background-color: #6366f1;
+}
+
+.flow-step-num--emerald {
+  background-color: #10b981;
 }
 
 /* Guided Flow Bar */
@@ -599,6 +669,28 @@ main > section.rounded-xl span.text-slate-400 {
   font-weight: 600 !important;
   padding: 0 4px !important;
   border-radius: 3px !important;
+}
+
+/* Minimal Developer-Tool Footer */
+.app-footer {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 32px;
+  padding: 18px 24px;
+}
+
+.app-footer-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.app-footer-brand {
+  color: #334155;
+  font-weight: 700;
 }
 
 /* Live Compare Result Cards */

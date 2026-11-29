@@ -282,28 +282,51 @@ const HTML_PAGE = `<!DOCTYPE html>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
   <header class="border-b border-zinc-800 bg-zinc-900/70 backdrop-blur sticky top-0 z-10">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <span class="text-2xl">🪦⚡</span>
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="brand-icon-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="12" cy="5.5" rx="7" ry="2.5" stroke="#FDE68A" stroke-width="1.75" />
+            <path d="M5 5.5V11.5C5 12.88 8.13 14 12 14C12.56 14 13.1 13.97 13.62 13.92" stroke="#FDE68A" stroke-width="1.75" stroke-linecap="round" />
+            <path d="M19 5.5V10.5" stroke="#FDE68A" stroke-width="1.75" stroke-linecap="round" />
+            <path d="M5 11.5V17.5C5 18.88 8.13 20 12 20" stroke="#FDE68A" stroke-width="1.75" stroke-linecap="round" />
+            <path d="M16.5 11.5L13 16.5H16.5L15 21L19.5 15.5H16L16.5 11.5Z" fill="#A7F3D0" stroke="#A7F3D0" stroke-width="1.2" stroke-linejoin="round" />
+          </svg>
+        </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight text-emerald-400">NecroSQL — Necromancy Lab</h1>
-          <p class="text-xs text-zinc-400">Kiroween 2026 (Resurrection) | Live PostgreSQL 16 Oracle vs Precision-Safe TypeScript</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-emerald-400">NecroSQL</h1>
+            <span class="brand-event-pill">Kiroween 2026 · Resurrection</span>
+          </div>
+          <p class="mt-0.5 text-xs text-zinc-400">Live PostgreSQL 16 Oracle vs Precision-Safe TypeScript</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span class="flex items-center gap-1.5 rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-medium text-emerald-400">🟢 PostgreSQL 16 Oracle Connected</span>
+        <span class="pg-status-badge flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
+          <span class="pg-pulse-dot" aria-hidden="true"></span>
+          <span>PostgreSQL 16 Oracle Connected</span>
+        </span>
       </div>
     </div>
   </header>
 
   <div class="border-b border-zinc-800 bg-zinc-900/50 px-6 py-2">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2.5 text-[11px] text-zinc-400">
       <span class="font-semibold uppercase tracking-wider text-zinc-500">Flow:</span>
-      <span class="text-zinc-300">1. Input Legacy SQL</span>
+      <span class="inline-flex items-center gap-1.5 text-zinc-300">
+        <span class="flow-step-num flow-step-num--amber">1</span>
+        <span>Input Legacy SQL</span>
+      </span>
       <span class="text-zinc-600">&#8594;</span>
-      <span class="text-zinc-300">2. Extract AST &amp; EARS Spec</span>
+      <span class="inline-flex items-center gap-1.5 text-zinc-300">
+        <span class="flow-step-num flow-step-num--indigo">2</span>
+        <span>Extract AST &amp; EARS Spec</span>
+      </span>
       <span class="text-zinc-600">&#8594;</span>
-      <span class="text-zinc-300">3. Export Precision-Safe TS</span>
+      <span class="inline-flex items-center gap-1.5 text-zinc-300">
+        <span class="flow-step-num flow-step-num--emerald">3</span>
+        <span>Export Precision-Safe TS</span>
+      </span>
     </div>
   </div>
 
@@ -545,6 +568,17 @@ const HTML_PAGE = `<!DOCTYPE html>
       </div>
     </section>
   </main>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner max-w-7xl mx-auto">
+      <div>
+        <strong class="app-footer-brand">NecroSQL</strong> · Kiroween 2026 (Resurrection Category)
+      </div>
+      <div>
+        Powered by Kiro Specs, Steering &amp; Hooks · PostgreSQL 16 · Decimal.js · Zod · fast-check · MIT License
+      </div>
+    </div>
+  </footer>
 
   <!-- Sample Preview Modal -->
   <div id="sample-preview-modal" onclick="if (event.target === this) closeSampleModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
