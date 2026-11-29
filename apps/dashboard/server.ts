@@ -9,6 +9,16 @@ import {
   calculatePayrollNaiveFloat,
   type PayrollOutput,
 } from "../../packages/resurrected-services/src/payroll1998.js";
+import {
+  calculateInvoiceTaxResurrected,
+  calculateInvoiceTaxNaiveFloat,
+  type InvoiceTaxOutput,
+} from "../../packages/resurrected-services/src/invoiceTax1998.js";
+import {
+  calculateLoanInterestResurrected,
+  calculateLoanInterestNaiveFloat,
+  type LoanInterestOutput,
+} from "../../packages/resurrected-services/src/loanInterest1998.js";
 
 const PORT = Number(process.env.PORT ?? "3001");
 const DATABASE_URL =
@@ -16,6 +26,25 @@ const DATABASE_URL =
   "postgres://necrosql:necrosql_password@legacy-db:5432/legacy_erp_1998";
 
 const pool = new Pool({ connectionString: DATABASE_URL });
+
+type BenchmarkId = "payroll_1998" | "invoice_tax_1998" | "loan_interest_1998";
+
+const LEGACY_PROCEDURE_FILES: readonly string[] = [
+  "legacy-corpses/payroll_1998.sql",
+  "legacy-corpses/invoice_tax_1998.sql",
+  "legacy-corpses/loan_interest_1998.sql",
+];
+
+async function ensureLegacyProceduresRegistered(): Promise<void> {
+  for (const relPath of LEGACY_PROCEDURE_FILES) {
+    const sql = fs.readFileSync(path.resolve(relPath), "utf-8");
+    await pool.query(sql);
+  }
+  console.log(
+    "Registered all 3 legacy PL/pgSQL procedures in PostgreSQL 16:",
+    LEGACY_PROCEDURE_FILES.join(", "),
+  );
+}
 
 async function queryLegacyOracle(
   hours: string,
@@ -34,45 +63,191 @@ async function queryLegacyOracle(
   };
 }
 
-async function runDifferentialPbt(mode: "naive" | "resurrected", runs: number) {
-  const startedAt = Date.now();
-  const serviceFn =
-    mode === "naive" ? calculatePayrollNaiveFloat : calculatePayrollResurrected;
+async function queryInvoiceTaxOracle(
+  subtotal: string,
+  taxRate: string,
+  isTaxExempt: boolean,
+): Promise<InvoiceTaxOutput> {
+  const result = await pool.query(
+    "SELECT discount_amount::text, taxable_amount::text, tax_amount::text, total_due::text FROM sp_calc_invoice_1998($1::numeric, $2::numeric, $3::boolean)",
+    [subtotal, taxRate, isTaxExempt],
+  );
+  const row = result.rows[0];
+  return {
+    discountAmount: row.discount_amount,
+    taxableAmount: row.taxable_amount,
+    taxAmount: row.tax_amount,
+    totalDue: row.total_due,
+  };
+}
 
+async function queryLoanInterestOracle(
+  principal: string,
+  annualRate: string,
+  daysElapsed: number,
+  daysOverdue: number,
+): Promise<LoanInterestOutput> {
+  const result = await pool.query(
+    "SELECT accrued_interest::text, late_fee::text, total_payoff::text FROM sp_calc_loan_interest_1998($1::numeric, $2::numeric, $3::integer, $4::integer)",
+    [principal, annualRate, daysElapsed, daysOverdue],
+  );
+  const row = result.rows[0];
+  return {
+    accruedInterest: row.accrued_interest,
+    lateFee: row.late_fee,
+    totalPayoff: row.total_payoff,
+  };
+}
+
+function normalizeBenchmark(raw: string | null | undefined): BenchmarkId {
+  if (raw === "invoice_tax_1998" || raw === "sp_calc_invoice_1998") {
+    return "invoice_tax_1998";
+  }
+  if (raw === "loan_interest_1998" || raw === "sp_calc_loan_interest_1998") {
+    return "loan_interest_1998";
+  }
+  return "payroll_1998";
+}
+
+async function runDifferentialPbt(
+  mode: "naive" | "resurrected",
+  runs: number,
+  benchmark: BenchmarkId = "payroll_1998",
+) {
+  const startedAt = Date.now();
   let executed = 0;
   let counterexample: Record<string, unknown> | null = null;
 
   try {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: -500, max: 12000 }).map((n: number) => (n / 100).toFixed(2)),
-        fc.integer({ min: -200, max: 15000 }).map((n: number) => (n / 100).toFixed(2)),
-        fc.boolean(),
-        async (hours: string, hourlyRate: string, isHoliday: boolean) => {
-          executed++;
-          const legacy = await queryLegacyOracle(hours, hourlyRate, isHoliday);
-          const candidate = serviceFn({ hours, hourlyRate, isHoliday });
+    if (benchmark === "invoice_tax_1998") {
+      const serviceFn =
+        mode === "naive"
+          ? calculateInvoiceTaxNaiveFloat
+          : calculateInvoiceTaxResurrected;
 
-          if (
-            legacy.grossPay !== candidate.grossPay ||
-            legacy.taxWithheld !== candidate.taxWithheld ||
-            legacy.netPay !== candidate.netPay
-          ) {
-            counterexample = {
-              input: { hours, hourlyRate, isHoliday },
-              legacySql: legacy,
-              typeScript: candidate,
-            };
-            throw new Error("BEHAVIORAL_DRIFT_DETECTED");
-          }
-        },
-      ),
-      { numRuns: runs },
-    );
+      await fc.assert(
+        fc.asyncProperty(
+          fc.oneof(
+            fc.integer({ min: 10, max: 5000 }).map((n: number) => (n / 10).toFixed(2)),
+            fc.integer({ min: -500, max: 1500000 }).map((n: number) => (n / 100).toFixed(2)),
+          ),
+          fc.constantFrom("0.05", "0.0625", "0.075", "0.0825", "0.10", "0.125", "-0.01"),
+          fc.boolean(),
+          async (subtotal: string, taxRate: string, isTaxExempt: boolean) => {
+            executed++;
+            const legacy = await queryInvoiceTaxOracle(subtotal, taxRate, isTaxExempt);
+            const candidate = serviceFn({ subtotal, taxRate, isTaxExempt });
+
+            if (
+              legacy.discountAmount !== candidate.discountAmount ||
+              legacy.taxableAmount !== candidate.taxableAmount ||
+              legacy.taxAmount !== candidate.taxAmount ||
+              legacy.totalDue !== candidate.totalDue
+            ) {
+              counterexample = {
+                benchmark,
+                input: { subtotal, taxRate, isTaxExempt },
+                legacySql: legacy,
+                typeScript: candidate,
+              };
+              throw new Error("BEHAVIORAL_DRIFT_DETECTED");
+            }
+          },
+        ),
+        { numRuns: runs },
+      );
+    } else if (benchmark === "loan_interest_1998") {
+      const serviceFn =
+        mode === "naive"
+          ? calculateLoanInterestNaiveFloat
+          : calculateLoanInterestResurrected;
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.oneof(
+            fc.integer({ min: 1, max: 20000 }).map((n: number) => n.toFixed(2)),
+            fc.integer({ min: -500, max: 2000000 }).map((n: number) => (n / 100).toFixed(2)),
+          ),
+          fc.constantFrom("0.05", "0.065", "0.075", "0.0825", "0.10", "0.12", "0.15", "-0.01"),
+          fc.oneof(
+            fc.constantFrom(30, 60, 73, 90, 146, 180, 219, 292, 365),
+            fc.integer({ min: -5, max: 365 }),
+          ),
+          fc.integer({ min: 0, max: 60 }),
+          async (
+            principal: string,
+            annualRate: string,
+            daysElapsed: number,
+            daysOverdue: number,
+          ) => {
+            executed++;
+            const legacy = await queryLoanInterestOracle(
+              principal,
+              annualRate,
+              daysElapsed,
+              daysOverdue,
+            );
+            const candidate = serviceFn({
+              principal,
+              annualRate,
+              daysElapsed,
+              daysOverdue,
+            });
+
+            if (
+              legacy.accruedInterest !== candidate.accruedInterest ||
+              legacy.lateFee !== candidate.lateFee ||
+              legacy.totalPayoff !== candidate.totalPayoff
+            ) {
+              counterexample = {
+                benchmark,
+                input: { principal, annualRate, daysElapsed, daysOverdue },
+                legacySql: legacy,
+                typeScript: candidate,
+              };
+              throw new Error("BEHAVIORAL_DRIFT_DETECTED");
+            }
+          },
+        ),
+        { numRuns: runs },
+      );
+    } else {
+      const serviceFn =
+        mode === "naive" ? calculatePayrollNaiveFloat : calculatePayrollResurrected;
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.integer({ min: -500, max: 12000 }).map((n: number) => (n / 100).toFixed(2)),
+          fc.integer({ min: -200, max: 15000 }).map((n: number) => (n / 100).toFixed(2)),
+          fc.boolean(),
+          async (hours: string, hourlyRate: string, isHoliday: boolean) => {
+            executed++;
+            const legacy = await queryLegacyOracle(hours, hourlyRate, isHoliday);
+            const candidate = serviceFn({ hours, hourlyRate, isHoliday });
+
+            if (
+              legacy.grossPay !== candidate.grossPay ||
+              legacy.taxWithheld !== candidate.taxWithheld ||
+              legacy.netPay !== candidate.netPay
+            ) {
+              counterexample = {
+                benchmark,
+                input: { hours, hourlyRate, isHoliday },
+                legacySql: legacy,
+                typeScript: candidate,
+              };
+              throw new Error("BEHAVIORAL_DRIFT_DETECTED");
+            }
+          },
+        ),
+        { numRuns: runs },
+      );
+    }
 
     return {
       status: "PASSED",
       mode,
+      benchmark,
       scheduledRuns: runs,
       executedRuns: executed,
       equivalenceScore: "100.0000%",
@@ -83,6 +258,7 @@ async function runDifferentialPbt(mode: "naive" | "resurrected", runs: number) {
     return {
       status: "DRIFT_DETECTED",
       mode,
+      benchmark,
       scheduledRuns: runs,
       executedRuns: executed,
       equivalenceScore: "FAILED (DRIFT)",
@@ -123,11 +299,11 @@ const HTML_PAGE = `<!DOCTYPE html>
   <div class="border-b border-zinc-800 bg-zinc-900/50 px-6 py-2">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
       <span class="font-semibold uppercase tracking-wider text-zinc-500">Flow:</span>
-      <span class="text-zinc-300">1. Select or paste Legacy SQL</span>
+      <span class="text-zinc-300">1. Input Legacy SQL</span>
       <span class="text-zinc-600">&#8594;</span>
-      <span class="text-zinc-300">2. Inspect EARS Spec &amp; Resurrected TS</span>
+      <span class="text-zinc-300">2. Extract AST &amp; EARS Spec</span>
       <span class="text-zinc-600">&#8594;</span>
-      <span class="text-zinc-300">3. Prove Equivalence vs PostgreSQL 16 (PBT)</span>
+      <span class="text-zinc-300">3. Export Precision-Safe TS</span>
     </div>
   </div>
 
@@ -136,46 +312,95 @@ const HTML_PAGE = `<!DOCTYPE html>
     <!-- Steps 1–3: Pipeline Grid -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
-        <!-- Header Panel 1 -->
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <!-- Header Panel 1 & Top Input-Source Bar -->
+        <div class="mb-2 flex items-center justify-between gap-2">
           <h2 class="text-sm font-bold text-amber-400">1. Corpse Code (PL/pgSQL)</h2>
-          <div class="flex items-center gap-2">
-            <select
-              id="corpus-switcher"
-              onchange="switchCorpus(this.value)"
-              class="max-w-[160px] truncate rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px] text-slate-200 focus:border-amber-500 focus:outline-none"
-            >
-              <option value="payroll_1998.sql">payroll_1998.sql</option>
-            </select>
-            <label class="cursor-pointer rounded border border-zinc-700 bg-zinc-800/60 px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white">
-              Upload .sql
-              <input id="inp-sql-file" type="file" accept=".sql,.txt" class="hidden" onchange="handleSqlUpload(event)" />
-            </label>
+          <label id="lbl-upload-sql" class="cursor-pointer rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white">
+            Upload .sql
+            <input id="inp-sql-file" type="file" accept=".sql,.txt" class="hidden" onchange="handleSqlUpload(event)" />
+          </label>
+        </div>
+
+        <div id="demo-samples-section" class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+          <label for="demo-sample-select" class="shrink-0 text-[11px] font-semibold text-slate-600">
+            Demo Sample:
+          </label>
+          <select
+            id="demo-sample-select"
+            class="min-w-0 flex-1 truncate rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
+          >
+            <option value="0">payroll_1998.sql (Live PG16 Oracle)</option>
+            <option value="1">invoice_tax_1998.sql (Live PG16 Oracle)</option>
+            <option value="2">loan_interest_1998.sql (Live PG16 Oracle)</option>
+          </select>
+          <div class="flex shrink-0 items-center gap-1.5">
             <button
-              id="btn-resurrect-sql"
-              onclick="resurrectCustomSql()"
-              class="rounded bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition hover:bg-amber-400"
+              id="btn-preview-sample"
+              type="button"
+              onclick="previewSelectedSample()"
+              class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
             >
-              Resurrect SQL
+              Preview
+            </button>
+            <button
+              id="btn-apply-sample"
+              type="button"
+              onclick="applySelectedSample()"
+              class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+            >
+              Apply
             </button>
           </div>
         </div>
 
-        <!-- Body Panel 1 (ganti <pre id="sql-code"> dengan <textarea>) -->
+        <!-- Middle Editor -->
         <textarea
           id="sql-editor"
           spellcheck="false"
-          class="h-[460px] w-full resize-none rounded-lg border border-slate-800 bg-black/80 p-3 font-mono text-xs leading-relaxed text-slate-200 focus:border-amber-500 focus:outline-none"
+          oninput="syncColumn1Controls()"
+          placeholder="-- Paste your legacy PostgreSQL / PL/pgSQL stored procedure here, or click &quot;Upload .sql&quot;.&#10;-- Supported format: CREATE [OR REPLACE] FUNCTION ... LANGUAGE plpgsql (NUMERIC / ROUND / IF-ELSIF logic)."
+          class="min-h-[380px] h-[380px] flex-1 w-full resize-none rounded-lg border border-slate-800 bg-black/80 p-3 font-mono text-xs leading-relaxed text-slate-200 focus:border-amber-500 focus:outline-none"
         ></textarea>
         <p id="resurrect-status" class="mt-2 text-[11px] text-slate-400"></p>
+
+        <!-- Bottom Action Bar -->
+        <div class="mt-2.5 flex items-center justify-end gap-2">
+          <button
+            id="btn-clear-sql"
+            onclick="clearSqlEditor()"
+            class="hidden rounded border border-zinc-700 bg-zinc-800/60 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+          >
+            Clear
+          </button>
+          <button
+            id="btn-resurrect-sql"
+            onclick="resurrectCustomSql()"
+            class="hidden rounded bg-amber-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+          >
+            Resurrect SQL
+          </button>
+        </div>
       </div>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
         <div class="mb-3">
           <h3 class="text-sm font-bold text-purple-400">2. Deterministic AST & EARS Spec</h3>
-          <span id="ast-badge" class="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Loading...</span>
+          <span id="ast-badge" class="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Awaiting SQL</span>
         </div>
-        <div id="ast-content" class="space-y-3 overflow-auto max-h-[460px] flex-1 text-xs"></div>
+        <div id="ast-empty-state" class="min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+          <div class="mb-2 text-2xl opacity-75">🧬</div>
+          <p class="max-w-[260px] text-xs leading-relaxed text-slate-500">
+            Awaiting legacy SQL input. Paste/upload a .sql file or apply a sample in Step 1, then click <strong>Resurrect SQL</strong>.
+          </p>
+        </div>
+        <div id="ast-loading-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
+          <div class="pipeline-spinner pipeline-spinner--indigo mb-3" aria-hidden="true"></div>
+          <p class="text-xs font-semibold text-slate-700">Validating in PostgreSQL 16 &amp; extracting AST...</p>
+          <div class="mt-3 h-1.5 w-48 overflow-hidden rounded-full bg-slate-200">
+            <div class="pipeline-bar pipeline-bar--indigo"></div>
+          </div>
+        </div>
+        <div id="ast-content" class="hidden space-y-3 overflow-auto max-h-[460px] flex-1 text-xs"></div>
       </div>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
@@ -184,47 +409,83 @@ const HTML_PAGE = `<!DOCTYPE html>
           <h2 class="text-sm font-bold text-emerald-400">3. Resurrected Service (Decimal.js + Zod)</h2>
           <div class="flex items-center gap-2">
             <span id="ts-filename-badge" class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-              payroll1998.ts
+              —
             </span>
             <button
               id="btn-copy-ts"
               onclick="copyResurrectedTs()"
-              class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white"
+              disabled
+              class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               Copy .ts
             </button>
             <button
+              id="btn-download-ts"
               onclick="downloadResurrectedTs()"
-              class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+              disabled
+              class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               Download .ts
             </button>
           </div>
         </div>
-        <pre id="ts-code" class="text-xs font-mono text-zinc-300 bg-zinc-950 p-3 rounded-lg overflow-auto max-h-[460px] flex-1"></pre>
+        <div id="ts-empty-state" class="min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+          <div class="mb-2 text-2xl opacity-75">⚡</div>
+          <p class="max-w-[260px] text-xs leading-relaxed text-slate-500">
+            Awaiting legacy SQL input. Paste/upload a .sql file or apply a sample in Step 1, then click <strong>Resurrect SQL</strong>.
+          </p>
+        </div>
+        <div id="ts-queued-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+          <div class="mb-2 text-xl opacity-75">⏳</div>
+          <p class="max-w-[260px] text-xs font-medium leading-relaxed text-slate-500">
+            Waiting for EARS Spec to synthesize TypeScript...
+          </p>
+        </div>
+        <div id="ts-loading-state" class="hidden min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
+          <div class="pipeline-spinner pipeline-spinner--emerald mb-3" aria-hidden="true"></div>
+          <p class="text-xs font-semibold text-slate-700">Synthesizing Decimal.js + Zod service...</p>
+          <div class="mt-3 h-1.5 w-48 overflow-hidden rounded-full bg-slate-200">
+            <div class="pipeline-bar pipeline-bar--emerald"></div>
+          </div>
+        </div>
+        <pre id="ts-code" class="hidden text-xs font-mono text-zinc-300 bg-zinc-950 p-3 rounded-lg overflow-auto max-h-[460px] flex-1"></pre>
       </div>
     </section>
 
-    <!-- Step 4: Live PostgreSQL 16 Verification -->
+    <!-- Visual Divider: Pipeline -> Standalone Verification Lab -->
+    <div class="flex items-center gap-3 pt-2">
+      <div class="h-px flex-1 bg-slate-200"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Standalone Verification Lab</span>
+      <div class="h-px flex-1 bg-slate-200"></div>
+    </div>
+
+    <!-- Live Proof Lab: PostgreSQL 16 Verification -->
     <section class="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">4. Live PostgreSQL 16 Verification</h2>
-        <div class="flex items-center gap-3">
-          <button onclick="runPbt('naive')" id="btn-naive" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold transition">
-            Run Naive Float PBT (Catch Bug)
-          </button>
-          <button onclick="runPbt('resurrected')" id="btn-resurrected" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition">
-            Run Resurrected Decimal PBT (1,000 Runs)
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">LIVE PROOF LAB — POSTGRESQL 16 VERIFICATION</h2>
+            <span id="pbt-benchmark-badge" class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700">
+              Active Benchmark: None (Awaiting Resurrection)
+            </span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">
+            Differential Property-Based Testing proving NecroSQL's Decimal.js output matches live PostgreSQL 16 with zero rounding drift.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="runPbt('naive')" id="btn-naive" disabled class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45">
+            1. Expose Bug: Naive Float PBT
           </button>
         </div>
       </div>
 
       <!-- Telemetry Banner -->
-      <div id="pbt-banner" class="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+      <div id="pbt-banner" class="relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 p-5">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400">Differential PBT Oracle Telemetry</h2>
-            <p id="pbt-status" class="text-lg font-bold text-zinc-200 mt-1">Ready. Click a PBT button above to fire randomized edge-case inputs against PostgreSQL 16.</p>
+            <p id="pbt-status" class="text-lg font-bold text-zinc-200 mt-1">Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.</p>
           </div>
           <div class="text-right">
             <div class="text-xs text-zinc-400">Equivalence Score</div>
@@ -232,136 +493,259 @@ const HTML_PAGE = `<!DOCTYPE html>
           </div>
         </div>
         <pre id="pbt-detail" class="hidden mt-4 p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
-      </div>
 
-      <!-- Interactive Live Oracle Sandbox -->
-      <div class="rounded-xl border border-slate-800 bg-[#111827]/90 p-4">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Interactive Live Oracle Sandbox
+        <!-- Frosted-Glass Processing & PASS Overlay -->
+        <div id="pbt-overlay" class="pbt-overlay hidden">
+          <div id="pbt-overlay-loading" class="pbt-cert-card flex flex-col items-center justify-center gap-3 text-center">
+            <div class="pbt-spinner" aria-hidden="true"></div>
+            <p class="text-sm font-semibold text-slate-800">
+              Running 1,000 randomized differential tests against PostgreSQL 16...
             </p>
-            <div class="mt-2 flex flex-wrap items-center gap-3">
-              <label class="flex flex-col text-xs text-slate-300">
-                <span class="mb-1 text-[11px] text-slate-400">Hours</span>
-                <input
-                  id="inp-hours"
-                  type="text"
-                  value="35.80"
-                  class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
-                />
-              </label>
-              <label class="flex flex-col text-xs text-slate-300">
-                <span class="mb-1 text-[11px] text-slate-400">Hourly Rate ($)</span>
-                <input
-                  id="inp-rate"
-                  type="text"
-                  value="17.69"
-                  class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none"
-                />
-              </label>
-              <label class="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-                <input
-                  id="inp-holiday"
-                  type="checkbox"
-                  class="h-4 w-4 rounded border-slate-700 bg-slate-900 text-emerald-500"
-                />
-                <span>Holiday (2.0x OT)</span>
-              </label>
+          </div>
+          <div id="pbt-overlay-pass" class="pbt-cert-card hidden">
+            <div class="flex items-center justify-between gap-3">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                ✓ Differential PBT Verified
+              </span>
               <button
-                id="btn-compare-live"
-                onclick="runSingleCompare()"
-                class="mt-4 rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                id="btn-reset-lab"
+                type="button"
+                onclick="resetProofLabReplay()"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100"
               >
-                Compare Live
+                Reset Lab
               </button>
             </div>
-          </div>
-
-          <!-- Preset buttons -->
-          <div class="flex flex-wrap gap-2">
-            <button
-              onclick="applyPreset('35.80', '17.69', false)"
-              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-rose-500 hover:text-white"
-            >
-              Preset: Float Drift Bug
-            </button>
-            <button
-              onclick="applyPreset('45.50', '28.75', true)"
-              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-emerald-500 hover:text-white"
-            >
-              Preset: Holiday Overtime
-            </button>
-            <button
-              onclick="applyPreset('-5', '20.00', false)"
-              class="rounded-md border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs text-slate-300 hover:border-amber-500 hover:text-white"
-            >
-              Preset: Invalid Guard (≤ 0)
-            </button>
+            <div class="mt-3.5 flex flex-wrap items-center justify-between gap-6">
+              <div>
+                <h3 class="text-base font-bold text-emerald-900">Zero Rounding Drift Proven</h3>
+                <p id="pbt-overlay-pass-text" class="mt-0.5 text-xs text-slate-600"></p>
+              </div>
+              <div class="shrink-0 text-right">
+                <div class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Equivalence Score</div>
+                <div id="pbt-overlay-score" class="pbt-cert-score font-mono">100.0000%</div>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
 
-        <!-- Results -->
-        <div id="live-compare-result" class="mt-4 hidden grid-cols-1 gap-3 border-t border-slate-800 pt-3 md:grid-cols-3">
-          <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-            <div class="mb-1 text-[11px] font-sans font-semibold text-amber-400">PostgreSQL 16 (Legacy Oracle)</div>
-            <div id="res-oracle" class="text-slate-200"></div>
-          </div>
-          <div id="card-naive" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-            <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
-              <span class="text-slate-300">Naive JS Float</span>
-              <span id="badge-naive"></span>
-            </div>
-            <div id="res-naive" class="text-slate-200"></div>
-          </div>
-          <div id="card-resurrected" class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs">
-            <div class="mb-1 flex items-center justify-between font-sans text-[11px] font-semibold">
-              <span class="text-emerald-400">Resurrected Decimal.js</span>
-              <span id="badge-resurrected"></span>
-            </div>
-            <div id="res-resurrected" class="text-slate-200"></div>
-          </div>
-        </div>
+      <!-- Footer Row for Step 2 (Revealed After Drift Caught) -->
+      <div id="pbt-prove-footer" class="hidden mt-3 flex justify-end">
+        <button onclick="runPbt('resurrected')" id="btn-resurrected" disabled class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45">
+          2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)
+        </button>
       </div>
     </section>
   </main>
 
+  <!-- Sample Preview Modal -->
+  <div id="sample-preview-modal" onclick="if (event.target === this) closeSampleModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <span id="modal-sample-filename" class="font-mono text-sm font-bold text-slate-900"></span>
+          <span id="modal-sample-badge" class="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Live PG16 Oracle</span>
+        </div>
+        <button onclick="closeSampleModal()" class="rounded-md px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close modal">✕</button>
+      </div>
+      <div class="border-b border-slate-100 bg-slate-50 px-5 py-2 text-xs text-slate-600" id="modal-sample-desc"></div>
+      <div class="flex-1 overflow-auto p-4">
+        <pre id="modal-sample-code" class="rounded-lg border border-slate-800 bg-slate-900 p-4 font-mono text-xs leading-relaxed text-slate-200"></pre>
+      </div>
+      <div class="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+        <button id="btn-modal-download" onclick="downloadModalSample()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+          Download .sql
+        </button>
+        <button id="btn-modal-apply" onclick="applyModalSample()" class="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
+          Apply to Editor
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    let activeSqlFilename = "payroll_1998.sql";
+    let activeSqlFilename = "custom_legacy.sql";
     const corpusStore = {};
+    let workspaceSamples = [];
+    let activeModalSample = null;
+
+    function setOutputEmptyState(isEmpty) {
+      const astEmpty = document.getElementById("ast-empty-state");
+      const astLoading = document.getElementById("ast-loading-state");
+      const astContent = document.getElementById("ast-content");
+      const tsEmpty = document.getElementById("ts-empty-state");
+      const tsQueued = document.getElementById("ts-queued-state");
+      const tsLoading = document.getElementById("ts-loading-state");
+      const tsCode = document.getElementById("ts-code");
+      const btnCopy = document.getElementById("btn-copy-ts");
+      const btnDownload = document.getElementById("btn-download-ts");
+
+      if (astLoading) astLoading.classList.add("hidden");
+      if (tsQueued) tsQueued.classList.add("hidden");
+      if (tsLoading) tsLoading.classList.add("hidden");
+
+      if (isEmpty) {
+        if (astEmpty) astEmpty.classList.remove("hidden");
+        if (astContent) {
+          astContent.classList.add("hidden");
+          astContent.classList.remove("pipeline-reveal");
+        }
+        if (tsEmpty) tsEmpty.classList.remove("hidden");
+        if (tsCode) {
+          tsCode.classList.add("hidden");
+          tsCode.classList.remove("pipeline-reveal");
+        }
+        if (btnCopy) btnCopy.disabled = true;
+        if (btnDownload) btnDownload.disabled = true;
+        const astBadge = document.getElementById("ast-badge");
+        const tsBadge = document.getElementById("ts-filename-badge");
+        if (astBadge) astBadge.textContent = "Awaiting SQL";
+        if (tsBadge) tsBadge.textContent = "—";
+      } else {
+        if (astEmpty) astEmpty.classList.add("hidden");
+        if (astContent) astContent.classList.remove("hidden");
+        if (tsEmpty) tsEmpty.classList.add("hidden");
+        if (tsCode) tsCode.classList.remove("hidden");
+        if (btnCopy) btnCopy.disabled = false;
+        if (btnDownload) btnDownload.disabled = false;
+      }
+    }
 
     function renderTsPanel(tsFilename, tsCode) {
       const badgeEl = document.getElementById("ts-filename-badge");
       const codeEl = document.getElementById("ts-code");
       if (badgeEl) badgeEl.textContent = tsFilename;
       if (codeEl) codeEl.textContent = tsCode;
+      setOutputEmptyState(false);
     }
 
     function registerCorpus(filename, sql, analysis, tsFilename, tsCode) {
       corpusStore[filename] = { sql, analysis, tsFilename, tsCode };
-      const select = document.getElementById("corpus-switcher");
-      if (!select) return;
-
-      let option = Array.from(select.options).find((o) => o.value === filename);
-      if (!option) {
-        option = document.createElement("option");
-        option.value = filename;
-        option.textContent = filename;
-        select.appendChild(option);
-      }
-      select.value = filename;
     }
 
-    function switchCorpus(filename) {
-      const entry = corpusStore[filename];
-      if (!entry) return;
+    function renderDemoSamples(samples) {
+      const selectEl = document.getElementById("demo-sample-select");
+      if (!selectEl) return;
+      selectEl.innerHTML = "";
+      samples.forEach((sample, idx) => {
+        const option = document.createElement("option");
+        option.value = String(idx);
+        option.textContent = sample.isOracleBacked
+          ? sample.filename + " (Live PG16 Oracle)"
+          : sample.filename;
+        selectEl.appendChild(option);
+      });
+    }
 
-      activeSqlFilename = filename;
-      document.getElementById("sql-editor").value = entry.sql;
-      renderAnalysisPanel(entry.analysis);
-      renderTsPanel(entry.tsFilename, entry.tsCode);
-      document.getElementById("resurrect-status").innerHTML =
-        '<span class="text-slate-400">Switched active corpus to <span class="font-mono text-slate-200">' + filename + '</span></span>';
+    function previewSelectedSample() {
+      const selectEl = document.getElementById("demo-sample-select");
+      if (!selectEl) return;
+      openSampleModal(Number(selectEl.value || 0));
+    }
+
+    function applySelectedSample() {
+      const selectEl = document.getElementById("demo-sample-select");
+      if (!selectEl) return;
+      const sample = workspaceSamples[Number(selectEl.value || 0)];
+      applySampleToEditor(sample);
+    }
+
+    function syncColumn1Controls() {
+      const editor = document.getElementById("sql-editor");
+      const btnClear = document.getElementById("btn-clear-sql");
+      const btnResurrect = document.getElementById("btn-resurrect-sql");
+      const selectEl = document.getElementById("demo-sample-select");
+      const btnPreview = document.getElementById("btn-preview-sample");
+      const btnApply = document.getElementById("btn-apply-sample");
+      const inpUpload = document.getElementById("inp-sql-file");
+      const lblUpload = document.getElementById("lbl-upload-sql");
+
+      const hasContent = Boolean(editor && editor.value.trim().length > 0);
+      if (btnClear) btnClear.classList.toggle("hidden", !hasContent);
+      if (btnResurrect) btnResurrect.classList.toggle("hidden", !hasContent);
+      if (selectEl) selectEl.disabled = hasContent;
+      if (btnPreview) btnPreview.disabled = hasContent;
+      if (btnApply) btnApply.disabled = hasContent;
+      if (inpUpload) inpUpload.disabled = hasContent;
+      if (lblUpload) lblUpload.classList.toggle("input-source-disabled", hasContent);
+    }
+
+    function applySampleToEditor(sample) {
+      if (!sample) return;
+      activeSqlFilename = sample.filename;
+      const selectEl = document.getElementById("demo-sample-select");
+      if (selectEl) {
+        const idx = workspaceSamples.findIndex((s) => s.filename === sample.filename);
+        if (idx >= 0) selectEl.value = String(idx);
+      }
+      const editor = document.getElementById("sql-editor");
+      if (editor) {
+        editor.value = sample.code;
+        editor.focus();
+      }
+      syncColumn1Controls();
+      document.getElementById("resurrect-status").textContent =
+        "Loaded " + sample.filename + '. Click "Resurrect SQL" to analyze, or "Clear" to switch samples.';
+    }
+
+    function openSampleModal(index) {
+      const sample = workspaceSamples[index];
+      if (!sample) return;
+      activeModalSample = sample;
+      document.getElementById("modal-sample-filename").textContent = sample.filename;
+      document.getElementById("modal-sample-desc").textContent = sample.description || sample.title || "";
+      document.getElementById("modal-sample-code").textContent = sample.code;
+      const badge = document.getElementById("modal-sample-badge");
+      if (badge) {
+        if (sample.isOracleBacked) badge.classList.remove("hidden");
+        else badge.classList.add("hidden");
+      }
+      const modal = document.getElementById("sample-preview-modal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeSampleModal() {
+      const modal = document.getElementById("sample-preview-modal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function applyModalSample() {
+      if (!activeModalSample) return;
+      applySampleToEditor(activeModalSample);
+      closeSampleModal();
+    }
+
+    function downloadModalSample() {
+      if (!activeModalSample) return;
+      const blob = new Blob([activeModalSample.code || ""], { type: "text/sql;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = activeModalSample.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function clearSqlEditor() {
+      const editor = document.getElementById("sql-editor");
+      if (!editor) return;
+      editor.value = "";
+      editor.focus();
+      activeSqlFilename = "custom_legacy.sql";
+      setOutputEmptyState(true);
+      syncColumn1Controls();
+      resetProofLabLocked();
+      document.getElementById("resurrect-status").textContent =
+        'Editor cleared. Paste your legacy PL/pgSQL and click "Resurrect SQL".';
     }
 
     function handleSqlUpload(event) {
@@ -371,9 +755,12 @@ const HTML_PAGE = `<!DOCTYPE html>
       const reader = new FileReader();
       reader.onload = (e) => {
         document.getElementById("sql-editor").value = e.target.result;
-        document.getElementById("resurrect-status").textContent = "Loaded " + file.name + '. Click "Resurrect SQL" to analyze.';
+        syncColumn1Controls();
+        document.getElementById("resurrect-status").textContent =
+          "Loaded " + file.name + '. Click "Resurrect SQL" to analyze, or "Clear" to switch samples.';
       };
       reader.readAsText(file);
+      event.target.value = "";
     }
 
     function renderAnalysisPanel(ast) {
@@ -410,32 +797,93 @@ const HTML_PAGE = `<!DOCTYPE html>
 
     async function resurrectCustomSql() {
       const btn = document.getElementById("btn-resurrect-sql");
+      const btnClear = document.getElementById("btn-clear-sql");
+      const btnCopy = document.getElementById("btn-copy-ts");
+      const btnDownload = document.getElementById("btn-download-ts");
       const statusEl = document.getElementById("resurrect-status");
       const sql = document.getElementById("sql-editor").value;
 
+      const astEmpty = document.getElementById("ast-empty-state");
+      const astLoading = document.getElementById("ast-loading-state");
+      const astContent = document.getElementById("ast-content");
+      const astBadge = document.getElementById("ast-badge");
+      const tsEmpty = document.getElementById("ts-empty-state");
+      const tsQueued = document.getElementById("ts-queued-state");
+      const tsLoading = document.getElementById("ts-loading-state");
+      const tsCode = document.getElementById("ts-code");
+      const tsBadge = document.getElementById("ts-filename-badge");
+
       btn.disabled = true;
-      btn.textContent = "Analyzing...";
+      btn.innerHTML = '<span class="inline-spinner" aria-hidden="true"></span><span>Resurrecting...</span>';
+      if (btnClear) btnClear.disabled = true;
+      if (btnCopy) btnCopy.disabled = true;
+      if (btnDownload) btnDownload.disabled = true;
+
+      if (astEmpty) astEmpty.classList.add("hidden");
+      if (astContent) {
+        astContent.classList.add("hidden");
+        astContent.classList.remove("pipeline-reveal");
+      }
+      if (astLoading) astLoading.classList.remove("hidden");
+      if (astBadge) astBadge.textContent = "Extracting...";
+
+      if (tsEmpty) tsEmpty.classList.add("hidden");
+      if (tsCode) {
+        tsCode.classList.add("hidden");
+        tsCode.classList.remove("pipeline-reveal");
+      }
+      if (tsLoading) tsLoading.classList.add("hidden");
+      if (tsQueued) tsQueued.classList.remove("hidden");
+      if (tsBadge) tsBadge.textContent = "Queued...";
+
       statusEl.textContent = "Validating syntax against PostgreSQL 16 & extracting AST...";
 
       try {
-        const res = await fetch("/api/resurrect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: activeSqlFilename, sql }),
-        });
+        const [res] = await Promise.all([
+          fetch("/api/resurrect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: activeSqlFilename, sql }),
+          }),
+          new Promise((resolve) => setTimeout(resolve, 450)),
+        ]);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Resurrection failed");
 
+        // Stage 1 Complete: Reveal Column 2 (AST & EARS), transition Column 3 to active synthesis
+        if (astLoading) astLoading.classList.add("hidden");
         renderAnalysisPanel(data.analysis);
+        if (astContent) {
+          astContent.classList.remove("hidden");
+          void astContent.offsetWidth;
+          astContent.classList.add("pipeline-reveal");
+        }
+
+        if (tsQueued) tsQueued.classList.add("hidden");
+        if (tsLoading) tsLoading.classList.remove("hidden");
+        if (tsBadge) tsBadge.textContent = "Synthesizing...";
+        statusEl.textContent = "Synthesizing precision-safe Decimal.js + Zod TypeScript service...";
+
+        await new Promise((resolve) => setTimeout(resolve, 450));
+
+        // Stage 2 Complete: Reveal Column 3 (Resurrected TS) & unlock Live Proof Lab
+        if (tsLoading) tsLoading.classList.add("hidden");
         renderTsPanel(data.tsFilename, data.tsCode);
+        if (tsCode) {
+          void tsCode.offsetWidth;
+          tsCode.classList.add("pipeline-reveal");
+        }
         registerCorpus(data.filename || activeSqlFilename, data.sql, data.analysis, data.tsFilename, data.tsCode);
+        updateProofLabForSql(data.sql || sql, data.activeBenchmark);
 
         statusEl.innerHTML = '<span class="text-emerald-400">✓ Validated in PostgreSQL 16 & AST extracted (' + activeSqlFilename + ')</span>';
       } catch (err) {
+        setOutputEmptyState(true);
         statusEl.innerHTML = '<span class="text-rose-400">✗ ' + err.message + '</span>';
       } finally {
         btn.disabled = false;
         btn.textContent = "Resurrect SQL";
+        if (btnClear) btnClear.disabled = false;
       }
     }
 
@@ -476,26 +924,313 @@ const HTML_PAGE = `<!DOCTYPE html>
       URL.revokeObjectURL(url);
     }
 
+    let activePbtBenchmark = null;
+
+    const BENCHMARK_LABELS = {
+      payroll_1998: "payroll_1998.sql",
+      invoice_tax_1998: "invoice_tax_1998.sql",
+      loan_interest_1998: "loan_interest_1998.sql",
+    };
+
+    function detectBenchmarkFromSql(sql) {
+      const lower = (sql || "").toLowerCase();
+      if (lower.includes("sp_calc_payroll_1998")) {
+        return { id: "payroll_1998", label: "payroll_1998.sql" };
+      }
+      if (lower.includes("sp_calc_invoice_1998")) {
+        return { id: "invoice_tax_1998", label: "invoice_tax_1998.sql" };
+      }
+      if (lower.includes("sp_calc_loan_interest_1998")) {
+        return { id: "loan_interest_1998", label: "loan_interest_1998.sql" };
+      }
+      return null;
+    }
+
+    function hidePbtOverlay() {
+      const overlay = document.getElementById("pbt-overlay");
+      const loadingEl = document.getElementById("pbt-overlay-loading");
+      const passEl = document.getElementById("pbt-overlay-pass");
+      if (overlay) overlay.classList.add("hidden");
+      if (loadingEl) loadingEl.classList.remove("hidden");
+      if (passEl) passEl.classList.add("hidden");
+    }
+
+    function resetProofLabLocked() {
+      activePbtBenchmark = null;
+      hidePbtOverlay();
+      const btnNaive = document.getElementById("btn-naive");
+      const proveFooter = document.getElementById("pbt-prove-footer");
+      const btnResurrected = document.getElementById("btn-resurrected");
+      const badgeEl = document.getElementById("pbt-benchmark-badge");
+      const statusEl = document.getElementById("pbt-status");
+      const scoreEl = document.getElementById("pbt-score");
+      const detailEl = document.getElementById("pbt-detail");
+
+      if (btnNaive) {
+        btnNaive.classList.remove("hidden");
+        btnNaive.disabled = true;
+        btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+      }
+      if (proveFooter) proveFooter.classList.add("hidden");
+      if (btnResurrected) {
+        btnResurrected.disabled = true;
+        btnResurrected.classList.add("hidden");
+        btnResurrected.classList.remove("pbt-next-step-highlight");
+      }
+      if (badgeEl) badgeEl.textContent = "Active Benchmark: None (Awaiting Resurrection)";
+      if (statusEl) {
+        statusEl.textContent =
+          "Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.";
+        statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+      }
+      if (scoreEl) {
+        scoreEl.textContent = "—";
+        scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+      }
+      if (detailEl) {
+        detailEl.textContent = "";
+        detailEl.classList.add("hidden");
+      }
+    }
+
+    function resetProofLabReplay() {
+      if (!activePbtBenchmark) {
+        resetProofLabLocked();
+        return;
+      }
+      hidePbtOverlay();
+      const btnNaive = document.getElementById("btn-naive");
+      const proveFooter = document.getElementById("pbt-prove-footer");
+      const btnResurrected = document.getElementById("btn-resurrected");
+      const statusEl = document.getElementById("pbt-status");
+      const scoreEl = document.getElementById("pbt-score");
+      const detailEl = document.getElementById("pbt-detail");
+
+      if (btnNaive) {
+        btnNaive.classList.remove("hidden");
+        btnNaive.disabled = false;
+        btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+      }
+      if (proveFooter) proveFooter.classList.add("hidden");
+      if (btnResurrected) {
+        btnResurrected.disabled = true;
+        btnResurrected.classList.add("hidden");
+        btnResurrected.classList.remove("pbt-next-step-highlight");
+      }
+      if (statusEl) {
+        statusEl.textContent =
+          "Ready. Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
+        statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+      }
+      if (scoreEl) {
+        scoreEl.textContent = "—";
+        scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+      }
+      if (detailEl) {
+        detailEl.textContent = "";
+        detailEl.classList.add("hidden");
+      }
+    }
+
+    function updateProofLabForSql(sql, apiBenchmarkId) {
+      hidePbtOverlay();
+      const match =
+        apiBenchmarkId && BENCHMARK_LABELS[apiBenchmarkId]
+          ? { id: apiBenchmarkId, label: BENCHMARK_LABELS[apiBenchmarkId] }
+          : detectBenchmarkFromSql(sql || "");
+      const btnNaive = document.getElementById("btn-naive");
+      const proveFooter = document.getElementById("pbt-prove-footer");
+      const btnResurrected = document.getElementById("btn-resurrected");
+      const badgeEl = document.getElementById("pbt-benchmark-badge");
+      const statusEl = document.getElementById("pbt-status");
+      const scoreEl = document.getElementById("pbt-score");
+      const detailEl = document.getElementById("pbt-detail");
+
+      if (btnNaive) {
+        btnNaive.classList.remove("hidden");
+        btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+      }
+      if (proveFooter) proveFooter.classList.add("hidden");
+      if (btnResurrected) {
+        btnResurrected.disabled = true;
+        btnResurrected.classList.add("hidden");
+        btnResurrected.classList.remove("pbt-next-step-highlight");
+      }
+      if (detailEl) {
+        detailEl.textContent = "";
+        detailEl.classList.add("hidden");
+      }
+      if (scoreEl) {
+        scoreEl.textContent = "—";
+        scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+      }
+
+      if (match) {
+        activePbtBenchmark = match.id;
+        if (btnNaive) btnNaive.disabled = false;
+        if (badgeEl) badgeEl.textContent = "Active Benchmark: " + match.label;
+        if (statusEl) {
+          statusEl.textContent =
+            "Ready. Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
+          statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+        }
+      } else {
+        activePbtBenchmark = null;
+        if (btnNaive) btnNaive.disabled = true;
+        if (badgeEl) badgeEl.textContent = "Active Benchmark: Custom SQL (AST/EARS Only)";
+        if (statusEl) {
+          statusEl.textContent =
+            "Custom SQL is verified via Live PG16 syntax check + AST/EARS synthesis. Live 1,000-run PBT execution is sandboxed to the 3 registered benchmarks (payroll_1998.sql, invoice_tax_1998.sql, loan_interest_1998.sql).";
+          statusEl.className = "text-sm font-medium text-slate-600 mt-1";
+        }
+      }
+    }
+
     async function loadWorkspace() {
       const res = await fetch('/api/workspace');
       const data = await res.json();
-      document.getElementById('sql-editor').value = data.sql || data.ast?.rawSource || "";
-      renderAnalysisPanel(data.analysis || data.ast);
-      renderTsPanel("payroll1998.ts", data.tsCode || data.tsSource);
-      registerCorpus("payroll_1998.sql", data.sql, data.analysis, "payroll1998.ts", data.tsCode);
+      workspaceSamples = data.samples || [];
+      renderDemoSamples(workspaceSamples);
+      setOutputEmptyState(true);
+      syncColumn1Controls();
+      resetProofLabLocked();
+    }
+
+    function escapeDriftHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatDriftCounterexampleHtml(ce) {
+      if (!ce || typeof ce !== "object") {
+        return escapeDriftHtml(JSON.stringify(ce, null, 2));
+      }
+      const legacyObj = ce.legacySql && typeof ce.legacySql === "object" ? ce.legacySql : {};
+      const tsObj = ce.typeScript && typeof ce.typeScript === "object" ? ce.typeScript : {};
+      const topKeys = Object.keys(ce);
+      const lines = ['<span class="drift-val-neutral">{</span>'];
+
+      topKeys.forEach((topKey, topIdx) => {
+        const isLastTop = topIdx === topKeys.length - 1;
+        const comma = isLastTop ? "" : ",";
+        const val = ce[topKey];
+
+        if (topKey === "legacySql" || topKey === "typeScript") {
+          const blockClass = topKey === "legacySql" ? "drift-block-legacy" : "drift-block-ts";
+          const mismatchClass = topKey === "legacySql" ? "drift-mismatch-legacy" : "drift-mismatch-ts";
+          const obj = val && typeof val === "object" ? val : {};
+          const subKeys = Object.keys(obj);
+          lines.push('  <span class="' + blockClass + '">"' + escapeDriftHtml(topKey) + '": {</span>');
+          subKeys.forEach((k, i) => {
+            const subComma = i === subKeys.length - 1 ? "" : ",";
+            const serialized = JSON.stringify(obj[k]);
+            const differs = legacyObj[k] !== tsObj[k];
+            const valHtml = differs
+              ? '<span class="' + mismatchClass + '">' + escapeDriftHtml(serialized) + "</span>"
+              : escapeDriftHtml(serialized);
+            lines.push(
+              '    <span class="' + blockClass + '">"' + escapeDriftHtml(k) + '": ' + valHtml + subComma + "</span>",
+            );
+          });
+          lines.push('  <span class="' + blockClass + '">}' + comma + "</span>");
+        } else if (val && typeof val === "object" && !Array.isArray(val)) {
+          const subKeys = Object.keys(val);
+          lines.push(
+            '  <span class="drift-key-muted">"' +
+              escapeDriftHtml(topKey) +
+              '"</span><span class="drift-val-neutral">: {</span>',
+          );
+          subKeys.forEach((k, i) => {
+            const subComma = i === subKeys.length - 1 ? "" : ",";
+            lines.push(
+              '    <span class="drift-key-muted">"' +
+                escapeDriftHtml(k) +
+                '"</span><span class="drift-val-neutral">: ' +
+                escapeDriftHtml(JSON.stringify(val[k])) +
+                subComma +
+                "</span>",
+            );
+          });
+          lines.push('  <span class="drift-val-neutral">}' + comma + "</span>");
+        } else {
+          lines.push(
+            '  <span class="drift-key-muted">"' +
+              escapeDriftHtml(topKey) +
+              '"</span><span class="drift-val-neutral">: ' +
+              escapeDriftHtml(JSON.stringify(val)) +
+              comma +
+              "</span>",
+          );
+        }
+      });
+
+      lines.push('<span class="drift-val-neutral">}</span>');
+      return lines.join("\\n");
     }
 
     async function runPbt(mode) {
+      if (!activePbtBenchmark) return;
       const statusEl = document.getElementById('pbt-status');
       const scoreEl = document.getElementById('pbt-score');
       const detailEl = document.getElementById('pbt-detail');
+      const btnNaive = document.getElementById('btn-naive');
+      const proveFooter = document.getElementById('pbt-prove-footer');
+      const btnResurrected = document.getElementById('btn-resurrected');
 
-      statusEl.textContent = 'Running fast-check Differential PBT Oracle (' + mode.toUpperCase() + ') against PostgreSQL 16...';
+      if (mode === 'resurrected') {
+        if (btnResurrected) {
+          btnResurrected.classList.remove('pbt-next-step-highlight');
+          btnResurrected.disabled = true;
+        }
+        const overlay = document.getElementById('pbt-overlay');
+        const loadingEl = document.getElementById('pbt-overlay-loading');
+        const passEl = document.getElementById('pbt-overlay-pass');
+        const passTextEl = document.getElementById('pbt-overlay-pass-text');
+        const overlayScoreEl = document.getElementById('pbt-overlay-score');
+
+        if (overlay) overlay.classList.remove('hidden');
+        if (loadingEl) loadingEl.classList.remove('hidden');
+        if (passEl) passEl.classList.add('hidden');
+
+        const [res] = await Promise.all([
+          fetch('/api/pbt/run?mode=resurrected&runs=1000&benchmark=' + encodeURIComponent(activePbtBenchmark), { method: 'POST' }),
+          new Promise((resolve) => setTimeout(resolve, 650)),
+        ]);
+        const data = await res.json();
+
+        if (loadingEl) loadingEl.classList.add('hidden');
+        if (data.status === 'PASSED') {
+          if (proveFooter) proveFooter.classList.add('hidden');
+          if (btnResurrected) btnResurrected.classList.add('hidden');
+          if (passEl) passEl.classList.remove('hidden');
+          if (passTextEl) {
+            passTextEl.textContent =
+              data.executedRuns + '/' + data.scheduledRuns + ' randomized runs matched Live PostgreSQL 16 (' + data.durationMs + 'ms).';
+          }
+          if (overlayScoreEl) overlayScoreEl.textContent = data.equivalenceScore;
+        } else {
+          hidePbtOverlay();
+          if (btnResurrected) btnResurrected.disabled = false;
+          statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
+          statusEl.className = 'text-lg font-bold text-rose-400 mt-1';
+          scoreEl.textContent = 'DRIFT';
+          scoreEl.className = 'text-2xl font-mono font-bold text-rose-400';
+          detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
+          detailEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      statusEl.textContent = 'Running fast-check Differential PBT Oracle (NAIVE | ' + activePbtBenchmark + ') against PostgreSQL 16...';
       statusEl.className = 'text-lg font-bold text-amber-400 mt-1';
       scoreEl.textContent = '...';
       detailEl.classList.add('hidden');
 
-      const res = await fetch('/api/pbt/run?mode=' + mode + '&runs=1000', { method: 'POST' });
+      const res = await fetch('/api/pbt/run?mode=naive&runs=1000&benchmark=' + encodeURIComponent(activePbtBenchmark), { method: 'POST' });
       const data = await res.json();
 
       if (data.status === 'PASSED') {
@@ -508,69 +1243,19 @@ const HTML_PAGE = `<!DOCTYPE html>
         statusEl.className = 'text-lg font-bold text-rose-400 mt-1';
         scoreEl.textContent = 'DRIFT';
         scoreEl.className = 'text-2xl font-mono font-bold text-rose-400';
-        detailEl.textContent = JSON.stringify(data.counterexample, null, 2);
+        detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
         detailEl.classList.remove('hidden');
-      }
-    }
 
-    function applyPreset(hours, rate, isHoliday) {
-      document.getElementById("inp-hours").value = hours;
-      document.getElementById("inp-rate").value = rate;
-      document.getElementById("inp-holiday").checked = isHoliday;
-      runSingleCompare();
-    }
-
-    async function runSingleCompare() {
-      const btn = document.getElementById("btn-compare-live");
-      const resultBox = document.getElementById("live-compare-result");
-      const hours = document.getElementById("inp-hours").value;
-      const hourlyRate = document.getElementById("inp-rate").value;
-      const isHoliday = document.getElementById("inp-holiday").checked;
-
-      btn.disabled = true;
-      btn.textContent = "Comparing...";
-
-      try {
-        const res = await fetch("/api/compare", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ hours, hourlyRate, isHoliday }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Comparison failed");
-
-        const fmt = (o) => "Gross: $" + o.grossPay + " | Tax: $" + o.taxWithheld + " | Net: $" + o.netPay;
-        document.getElementById("res-oracle").textContent = fmt(data.oracle);
-        document.getElementById("res-naive").textContent = fmt(data.naive);
-        document.getElementById("res-resurrected").textContent = fmt(data.resurrected);
-
-        const naiveBadge = document.getElementById("badge-naive");
-        const naiveCard = document.getElementById("card-naive");
-        if (data.naiveDrift) {
-          naiveBadge.innerHTML = '<span class="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-400">DRIFT</span>';
-          naiveCard.className = "rounded-lg border border-rose-500/50 bg-rose-950/20 p-3 font-mono text-xs";
-        } else {
-          naiveBadge.innerHTML = '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-400">MATCH</span>';
-          naiveCard.className = "rounded-lg border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs";
+        if (btnNaive) {
+          btnNaive.disabled = true;
+          btnNaive.classList.add('hidden');
         }
-
-        const resBadge = document.getElementById("badge-resurrected");
-        const resCard = document.getElementById("card-resurrected");
-        if (data.resurrectedDrift) {
-          resBadge.innerHTML = '<span class="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-400">DRIFT</span>';
-          resCard.className = "rounded-lg border border-rose-500/50 bg-rose-950/20 p-3 font-mono text-xs";
-        } else {
-          resBadge.innerHTML = '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-400">EXACT MATCH</span>';
-          resCard.className = "rounded-lg border border-emerald-500/50 bg-emerald-950/20 p-3 font-mono text-xs";
+        if (proveFooter) proveFooter.classList.remove('hidden');
+        if (btnResurrected) {
+          btnResurrected.classList.remove('hidden');
+          btnResurrected.disabled = false;
+          btnResurrected.classList.add('pbt-next-step-highlight');
         }
-
-        resultBox.classList.remove("hidden");
-        resultBox.classList.add("grid");
-      } catch (err) {
-        alert("Error: " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Compare Live";
       }
     }
 
@@ -720,6 +1405,35 @@ const server = http.createServer(
       path.resolve("packages/resurrected-services/src/payroll1998.ts"),
       "utf-8",
     );
+    const samples = [
+      {
+        filename: "payroll_1998.sql",
+        title: "ERP-98 Payroll Batch",
+        description: "Overtime multipliers, progressive tax brackets & HALF_UP rounding",
+        isOracleBacked: true,
+        code: ast.rawSource,
+      },
+      {
+        filename: "invoice_tax_1998.sql",
+        title: "ERP-98 Invoice & Tiered Tax",
+        description: "Tiered volume discounts, tax rate & ROUND(..., 2)",
+        isOracleBacked: true,
+        code: fs.readFileSync(
+          path.resolve("legacy-corpses/invoice_tax_1998.sql"),
+          "utf-8",
+        ),
+      },
+      {
+        filename: "loan_interest_1998.sql",
+        title: "Bank-98 Daily Loan Interest",
+        description: "Daily 365-day interest accrual, grace period & late fees",
+        isOracleBacked: true,
+        code: fs.readFileSync(
+          path.resolve("legacy-corpses/loan_interest_1998.sql"),
+          "utf-8",
+        ),
+      },
+    ];
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(
       JSON.stringify({
@@ -729,18 +1443,37 @@ const server = http.createServer(
         tsFilename: "payroll1998.ts",
         sql: ast.rawSource,
         analysis: ast,
+        samples,
       }),
     );
     return;
   }
 
   if (req.method === "POST" && url.pathname === "/api/pbt/run") {
-    const mode =
-      url.searchParams.get("mode") === "naive" ? "naive" : "resurrected";
-    const runs = Math.min(Number(url.searchParams.get("runs") ?? "1000"), 5000);
-    const report = await runDifferentialPbt(mode, runs);
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(report));
+    let body = "";
+    req.on("data", (chunk: Buffer) => {
+      body += chunk.toString();
+    });
+    req.on("end", async () => {
+      let parsed: { benchmark?: string; procedure?: string } = {};
+      try {
+        if (body) parsed = JSON.parse(body);
+      } catch {
+        // Ignore empty/non-JSON body
+      }
+      const mode =
+        url.searchParams.get("mode") === "naive" ? "naive" : "resurrected";
+      const runs = Math.min(Number(url.searchParams.get("runs") ?? "1000"), 5000);
+      const benchmark = normalizeBenchmark(
+        url.searchParams.get("benchmark") ??
+          url.searchParams.get("procedure") ??
+          parsed.benchmark ??
+          parsed.procedure,
+      );
+      const report = await runDifferentialPbt(mode, runs, benchmark);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(report));
+    });
     return;
   }
 
@@ -853,6 +1586,15 @@ const server = http.createServer(
         analysis.fileName = filename;
 
         const { tsFilename, tsCode } = synthesizeResurrectedTs(sql, analysis);
+        const combined = `${sql}\n${analysis.functionName || ""}`.toLowerCase();
+        let activeBenchmark: BenchmarkId | null = null;
+        if (combined.includes("sp_calc_payroll_1998")) {
+          activeBenchmark = "payroll_1998";
+        } else if (combined.includes("sp_calc_invoice_1998")) {
+          activeBenchmark = "invoice_tax_1998";
+        } else if (combined.includes("sp_calc_loan_interest_1998")) {
+          activeBenchmark = "loan_interest_1998";
+        }
 
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(
@@ -862,6 +1604,7 @@ const server = http.createServer(
             analysis,
             tsFilename,
             tsCode,
+            activeBenchmark,
             pgValidated: true,
           }),
         );
@@ -879,8 +1622,14 @@ const server = http.createServer(
   res.end(JSON.stringify({ error: "Not found" }));
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(
-    `NecroSQL Necromancy Lab Dashboard listening at http://localhost:${PORT}`,
-  );
-});
+ensureLegacyProceduresRegistered()
+  .catch((err) => {
+    console.error("Failed to register legacy procedures on startup:", err);
+  })
+  .finally(() => {
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(
+        `NecroSQL Necromancy Lab Dashboard listening at http://localhost:${PORT}`,
+      );
+    });
+  });
