@@ -384,7 +384,10 @@ const HTML_PAGE = `<!DOCTYPE html>
 
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
         <div class="mb-3">
-          <h3 class="text-sm font-bold text-purple-400">2. Deterministic AST & EARS Spec</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold text-purple-400">2. Deterministic AST & EARS Spec</h3>
+            <span class="kiro-pill kiro-pill--ears">Kiro EARS Spec</span>
+          </div>
           <span id="ast-badge" class="mt-1 inline-block text-xs px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Awaiting SQL</span>
         </div>
         <div id="ast-empty-state" class="min-h-[380px] flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
@@ -406,7 +409,10 @@ const HTML_PAGE = `<!DOCTYPE html>
       <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4 flex flex-col">
         <!-- Header Panel 3 -->
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-bold text-emerald-400">3. Resurrected Service (Decimal.js + Zod)</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-bold text-emerald-400">3. Resurrected Service (Decimal.js + Zod)</h2>
+            <span class="kiro-pill kiro-pill--steering">Kiro Steering: Zero-Float</span>
+          </div>
           <div class="flex items-center gap-2">
             <span id="ts-filename-badge" class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
               —
@@ -463,11 +469,12 @@ const HTML_PAGE = `<!DOCTYPE html>
     <section class="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
         <div>
-          <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">LIVE PROOF LAB — POSTGRESQL 16 VERIFICATION</h2>
             <span id="pbt-benchmark-badge" class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700">
               Active Benchmark: None (Awaiting Resurrection)
             </span>
+            <span class="kiro-pill kiro-pill--hook">Kiro Hook: PBT Guardrail</span>
           </div>
           <p class="mt-1 text-xs text-slate-500">
             Differential Property-Based Testing proving NecroSQL's Decimal.js output matches live PostgreSQL 16 with zero rounding drift.
