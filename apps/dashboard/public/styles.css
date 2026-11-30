@@ -492,12 +492,26 @@ main > section.rounded-xl > div:first-child h2 {
 .kiro-pill {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   font-size: 0.72rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
   line-height: 1.4;
+}
+
+.kiro-pill-info {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.9;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.kiro-pill--interactive:hover .kiro-pill-info {
+  opacity: 1;
+  transform: scale(1.08);
 }
 
 .kiro-pill--ears {
@@ -516,6 +530,42 @@ main > section.rounded-xl > div:first-child h2 {
   background-color: #f5f3ff;
   color: #5b21b6;
   border: 1px solid #ddd6fe;
+}
+
+.kiro-pill--interactive {
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.kiro-pill--interactive:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  filter: brightness(0.97);
+}
+
+#btn-download-audit-md,
+#btn-download-audit-json {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+#btn-download-audit-md:hover,
+#btn-download-audit-json:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+#kiro-modal-content {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 10px !important;
+  padding: 16px !important;
+  line-height: 1.55 !important;
+  font-size: 0.8rem !important;
+  overflow: auto !important;
 }
 
 /* Metadata Badges */

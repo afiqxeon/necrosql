@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { PORT, ensureLegacyProceduresRegistered } from "./lib/pool.js";
 import { handleCompare } from "./routes/compare.js";
+import { handleKiroArtifact } from "./routes/kiroArtifact.js";
 import { handlePbtRun } from "./routes/pbt.js";
 import { handleResurrect } from "./routes/resurrect.js";
 import { handleWorkspace } from "./routes/workspace.js";
@@ -45,6 +46,11 @@ const server = http.createServer(
 
     if (req.method === "GET" && url.pathname === "/api/workspace") {
       handleWorkspace(req, res);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/kiro-artifact") {
+      handleKiroArtifact(req, res, url);
       return;
     }
 

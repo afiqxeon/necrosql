@@ -2,6 +2,10 @@ let activeSqlFilename = "custom_legacy.sql";
 const corpusStore = {};
 let workspaceSamples = [];
 let activeModalSample = null;
+let lastResurrectionState = null;
+let lastNaiveDriftReport = null;
+let lastResurrectedPassReport = null;
+let activeKiroArtifactContent = "";
 
 function openHowToModal() {
   const modal = document.getElementById("howto-modal");
@@ -23,6 +27,7 @@ document.addEventListener("keydown", function (event) {
   if (event.key === "Escape") {
     closeHowToModal();
     closeSampleModal();
+    closeKiroArtifactModal();
   }
 });
 
@@ -197,6 +202,9 @@ function clearSqlEditor() {
   editor.value = "";
   editor.focus();
   activeSqlFilename = "custom_legacy.sql";
+  lastResurrectionState = null;
+  lastNaiveDriftReport = null;
+  lastResurrectedPassReport = null;
   setOutputEmptyState(true);
   syncColumn1Controls();
   resetProofLabLocked();
@@ -339,6 +347,12 @@ async function resurrectCustomSql() {
       tsCode.classList.add("pipeline-reveal");
     }
     registerCorpus(data.filename || activeSqlFilename, data.sql, data.analysis, data.tsFilename, data.tsCode);
+    lastResurrectionState = {
+      filename: data.filename || activeSqlFilename,
+      activeBenchmark: data.activeBenchmark || null,
+      analysis: data.analysis || null,
+      tsFilename: data.tsFilename || null,
+    };
     updateProofLabForSql(data.sql || sql, data.activeBenchmark);
 
     statusEl.innerHTML = '<span class="text-emerald-400">✓ Validated in PostgreSQL 16 & AST extracted (' + escapeDriftHtml(activeSqlFilename) + ')</span>';
@@ -422,6 +436,9 @@ function hidePbtOverlay() {
 
 function resetProofLabLocked() {
   activePbtBenchmark = null;
+  lastResurrectionState = null;
+  lastNaiveDriftReport = null;
+  lastResurrectedPassReport = null;
   hidePbtOverlay();
   const btnNaive = document.getElementById("btn-naive");
   const proveFooter = document.getElementById("pbt-prove-footer");
@@ -463,6 +480,8 @@ function resetProofLabReplay() {
     resetProofLabLocked();
     return;
   }
+  lastNaiveDriftReport = null;
+  lastResurrectedPassReport = null;
   hidePbtOverlay();
   const btnNaive = document.getElementById("btn-naive");
   const proveFooter = document.getElementById("pbt-prove-footer");
@@ -498,6 +517,8 @@ function resetProofLabReplay() {
 }
 
 function updateProofLabForSql(sql, apiBenchmarkId) {
+  lastNaiveDriftReport = null;
+  lastResurrectedPassReport = null;
   hidePbtOverlay();
   const match =
     apiBenchmarkId && BENCHMARK_LABELS[apiBenchmarkId]
@@ -669,6 +690,7 @@ async function runPbt(mode) {
 
     if (loadingEl) loadingEl.classList.add('hidden');
     if (data.status === 'PASSED') {
+      lastResurrectedPassReport = data;
       if (proveFooter) proveFooter.classList.add('hidden');
       if (btnResurrected) btnResurrected.classList.add('hidden');
       if (passEl) passEl.classList.remove('hidden');
@@ -704,6 +726,7 @@ async function runPbt(mode) {
     scoreEl.textContent = data.equivalenceScore;
     scoreEl.className = 'text-2xl font-mono font-bold text-emerald-400';
   } else {
+    lastNaiveDriftReport = data;
     statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
     statusEl.className = 'text-lg font-bold text-rose-400 mt-1';
     scoreEl.textContent = 'DRIFT';
@@ -721,6 +744,175 @@ async function runPbt(mode) {
       btnResurrected.disabled = false;
       btnResurrected.classList.add('pbt-next-step-highlight');
     }
+  }
+}
+
+function buildAuditReportData() {
+  const analysis = lastResurrectionState?.analysis || null;
+  const benchmarkId = activePbtBenchmark || lastResurrectionState?.activeBenchmark || "custom";
+  const procedureName = lastResurrectionState?.filename || activeSqlFilename || benchmarkId;
+  const benchmarkLabel = BENCHMARK_LABELS[benchmarkId] || procedureName;
+  const pbt = lastResurrectedPassReport || {};
+
+  return {
+    generatedAt: new Date().toISOString(),
+    benchmarkId,
+    benchmarkLabel,
+    procedureName,
+    resurrectedService: lastResurrectionState?.tsFilename || null,
+    targetOracle: "Live PostgreSQL 16",
+    astAndKiroEarsSummary: {
+      cfgBranchesCount: analysis?.branches?.length || 0,
+      roundingOpsCount: analysis?.roundingOps?.length || 0,
+      earsRequirements: Array.isArray(analysis?.earsRequirements) ? analysis.earsRequirements : [],
+    },
+    kiroSteeringPolicy: {
+      numericEngine: "Decimal.js",
+      roundingMode: "ROUND_HALF_UP",
+      validationSchema: "Zod strict schema",
+      zeroFloatPolicy: true,
+    },
+    differentialPbtProof: {
+      status: pbt.status || "PASSED",
+      executedRuns: pbt.executedRuns || 1000,
+      scheduledRuns: pbt.scheduledRuns || 1000,
+      equivalenceScore: pbt.equivalenceScore || "100.0000%",
+      durationMs: typeof pbt.durationMs === "number" ? pbt.durationMs : null,
+    },
+    exposedNaiveFloatDrift: lastNaiveDriftReport
+      ? {
+          caughtAtRun: lastNaiveDriftReport.executedRuns,
+          durationMs: lastNaiveDriftReport.durationMs,
+          counterexample: lastNaiveDriftReport.counterexample || null,
+        }
+      : null,
+  };
+}
+
+function formatAuditReportMarkdown(report) {
+  const lines = [
+    "# NecroSQL Compliance Audit Report",
+    "",
+    `- **Generated At (ISO 8601):** ${report.generatedAt}`,
+    `- **Active Benchmark / Procedure:** ${report.benchmarkLabel} (\`${report.procedureName}\`)`,
+    report.resurrectedService ? `- **Resurrected TypeScript Target:** \`${report.resurrectedService}\`` : null,
+    `- **Target Oracle:** ${report.targetOracle}`,
+    "",
+    "## 1. AST & Kiro EARS Summary",
+    `- **CFG Branches:** ${report.astAndKiroEarsSummary.cfgBranchesCount}`,
+    `- **ROUND Operations:** ${report.astAndKiroEarsSummary.roundingOpsCount}`,
+    "- **Extracted EARS Requirements:**",
+  ].filter((line) => line !== null);
+
+  if (report.astAndKiroEarsSummary.earsRequirements.length > 0) {
+    report.astAndKiroEarsSummary.earsRequirements.forEach((req, idx) => {
+      lines.push(`  ${idx + 1}. ${req}`);
+    });
+  } else {
+    lines.push("  - None extracted in active session.");
+  }
+
+  lines.push(
+    "",
+    "## 2. Kiro Steering Policy",
+    `- **Policy:** \`${report.kiroSteeringPolicy.numericEngine}\` + \`${report.kiroSteeringPolicy.roundingMode}\` + \`${report.kiroSteeringPolicy.validationSchema}\``,
+    "",
+    "## 3. Differential PBT Proof",
+    `- **Status:** ${report.differentialPbtProof.status}`,
+    `- **Total Runs:** ${report.differentialPbtProof.executedRuns}/${report.differentialPbtProof.scheduledRuns}`,
+    `- **Equivalence Score:** ${report.differentialPbtProof.equivalenceScore}`,
+    `- **Duration:** ${report.differentialPbtProof.durationMs !== null ? report.differentialPbtProof.durationMs + "ms" : "N/A"}`
+  );
+
+  if (report.exposedNaiveFloatDrift) {
+    lines.push(
+      "",
+      "## 4. Exposed Naive Float Drift (Prior IEEE-754 Counterexample)",
+      `- **Caught At Run:** #${report.exposedNaiveFloatDrift.caughtAtRun} (${report.exposedNaiveFloatDrift.durationMs}ms)`,
+      "```json",
+      JSON.stringify(report.exposedNaiveFloatDrift.counterexample, null, 2),
+      "```"
+    );
+  }
+
+  lines.push("");
+  return lines.join("\n");
+}
+
+function downloadAuditReport(format) {
+  if (!lastResurrectedPassReport) return;
+  const report = buildAuditReportData();
+  const safeBenchmark = String(report.benchmarkId || "custom").replace(/[^a-z0-9_-]/gi, "-").toLowerCase();
+  const isJson = format === "json";
+  const filename = `necrosql-audit-${safeBenchmark}.${isJson ? "json" : "md"}`;
+  const content = isJson ? JSON.stringify(report, null, 2) : formatAuditReportMarkdown(report);
+  const mimeType = isJson ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8";
+
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+async function openKiroArtifactModal(type) {
+  const modal = document.getElementById("kiro-artifact-modal");
+  const titleEl = document.getElementById("kiro-modal-title");
+  const pathEl = document.getElementById("kiro-modal-path");
+  const codeEl = document.getElementById("kiro-modal-code");
+  const copyBtn = document.getElementById("btn-copy-kiro-artifact");
+  if (!modal || !titleEl || !pathEl || !codeEl) return;
+
+  activeKiroArtifactContent = "";
+  titleEl.textContent = "Loading Kiro Artifact...";
+  pathEl.textContent = ".kiro/";
+  codeEl.textContent = "Loading...";
+  if (copyBtn) copyBtn.textContent = "Copy";
+
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+
+  try {
+    const res = await fetch("/api/kiro-artifact?type=" + encodeURIComponent(type));
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to load Kiro artifact");
+    }
+    activeKiroArtifactContent = data.content || "";
+    titleEl.textContent = data.title || "Kiro Artifact";
+    pathEl.textContent = data.filePath || ".kiro/";
+    codeEl.textContent = activeKiroArtifactContent;
+  } catch (err) {
+    titleEl.textContent = "Unable to Load Artifact";
+    codeEl.textContent = err.message || "Error loading .kiro/ artifact.";
+  }
+}
+
+function closeKiroArtifactModal() {
+  const modal = document.getElementById("kiro-artifact-modal");
+  if (modal) {
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+async function copyKiroArtifact() {
+  const copyBtn = document.getElementById("btn-copy-kiro-artifact");
+  if (!activeKiroArtifactContent) return;
+  try {
+    await navigator.clipboard.writeText(activeKiroArtifactContent);
+    if (copyBtn) {
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => {
+        copyBtn.textContent = "Copy";
+      }, 1600);
+    }
+  } catch {
+    if (copyBtn) copyBtn.textContent = "Copy failed";
   }
 }
 
