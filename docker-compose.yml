@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     container_name: necrosql-legacy-db
     environment:
-      POSTGRES_USER: necrosql
-      POSTGRES_PASSWORD: necrosql_password
-      POSTGRES_DB: legacy_erp_1998
+      POSTGRES_USER: ${POSTGRES_USER:-necrosql}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-necrosql_password}
+      POSTGRES_DB: ${POSTGRES_DB:-legacy_erp_1998}
     volumes:
       - ./legacy-corpses:/docker-entrypoint-initdb.d:ro
     healthcheck:
@@ -21,9 +21,9 @@ services:
       legacy-db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://necrosql:necrosql_password@legacy-db:5432/legacy_erp_1998
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-necrosql}:${POSTGRES_PASSWORD:-necrosql_password}@legacy-db:5432/${POSTGRES_DB:-legacy_erp_1998}}
       PBT_RUNS: "1000"
-      PORT: "3001"
+      PORT: ${PORT:-3001}
     ports:
       - "3001:3001"
     volumes:

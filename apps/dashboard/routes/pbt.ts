@@ -1,16 +1,14 @@
 import type http from "node:http";
+import { readRequestBody } from "../lib/http.js";
 import { normalizeBenchmark, runDifferentialPbt } from "../lib/oracle.js";
 
-export function handlePbtRun(
+export async function handlePbtRun(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   url: URL,
-): void {
-  let body = "";
-  req.on("data", (chunk: Buffer) => {
-    body += chunk.toString();
-  });
-  req.on("end", async () => {
+): Promise<void> {
+  try {
+    const body = await readRequestBody(req, 16384);
     let parsed: { benchmark?: string; procedure?: string } = {};
     try {
       if (body) parsed = JSON.parse(body);
@@ -29,5 +27,9 @@ export function handlePbtRun(
     const report = await runDifferentialPbt(mode, runs, benchmark);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(report));
-  });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Invalid request";
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: message }));
+  }
 }

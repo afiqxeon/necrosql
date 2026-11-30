@@ -246,7 +246,16 @@ function renderAnalysisPanel(ast) {
   (ast.branches || []).forEach(b => {
     const row = document.createElement('div');
     row.className = 'p-2 rounded bg-zinc-950 border border-zinc-800 flex justify-between font-mono';
-    row.innerHTML = '<span class="text-sky-400">' + b.id + ' [' + b.type + ']</span><span class="text-zinc-300">' + b.condition + ' (L' + b.line + ')</span>';
+    row.innerHTML =
+      '<span class="text-sky-400">' +
+      escapeDriftHtml(b.id) +
+      ' [' +
+      escapeDriftHtml(b.type) +
+      ']</span><span class="text-zinc-300">' +
+      escapeDriftHtml(b.condition) +
+      ' (L' +
+      escapeDriftHtml(b.line) +
+      ')</span>';
     astEl.appendChild(row);
   });
 }
@@ -332,10 +341,10 @@ async function resurrectCustomSql() {
     registerCorpus(data.filename || activeSqlFilename, data.sql, data.analysis, data.tsFilename, data.tsCode);
     updateProofLabForSql(data.sql || sql, data.activeBenchmark);
 
-    statusEl.innerHTML = '<span class="text-emerald-400">✓ Validated in PostgreSQL 16 & AST extracted (' + activeSqlFilename + ')</span>';
+    statusEl.innerHTML = '<span class="text-emerald-400">✓ Validated in PostgreSQL 16 & AST extracted (' + escapeDriftHtml(activeSqlFilename) + ')</span>';
   } catch (err) {
     setOutputEmptyState(true);
-    statusEl.innerHTML = '<span class="text-rose-400">✗ ' + err.message + '</span>';
+    statusEl.innerHTML = '<span class="text-rose-400">✗ ' + escapeDriftHtml(err.message) + '</span>';
   } finally {
     btn.disabled = false;
     btn.textContent = "Resurrect SQL";

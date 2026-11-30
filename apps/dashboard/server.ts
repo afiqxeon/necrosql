@@ -24,6 +24,10 @@ const STATIC_ASSETS: Record<string, { file: string; contentType: string }> = {
 
 const server = http.createServer(
   async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+
     const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
 
     if (req.method === "GET" && url.pathname in STATIC_ASSETS) {
