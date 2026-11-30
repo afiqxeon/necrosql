@@ -3,12 +3,11 @@ import { Pool } from "pg";
 import {
   calculatePayrollResurrected,
   calculatePayrollNaiveFloat,
+  getRequiredDatabaseUrl,
   type PayrollOutput,
 } from "@necrosql/resurrected-services";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ??
-  "postgres://necrosql:necrosql_password@legacy-db:5432/legacy_erp_1998";
+const DATABASE_URL = getRequiredDatabaseUrl();
 const PBT_RUNS = Number(process.env.PBT_RUNS ?? "1000");
 const TARGET_MODE = process.env.TARGET_MODE ?? "resurrected";
 

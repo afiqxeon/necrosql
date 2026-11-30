@@ -1,11 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
+import { getRequiredDatabaseUrl } from "@necrosql/resurrected-services";
 
 export const PORT = Number(process.env.PORT ?? "3001");
-export const DATABASE_URL =
-  process.env.DATABASE_URL ??
-  "postgres://necrosql:necrosql_password@legacy-db:5432/legacy_erp_1998";
+export const DATABASE_URL = getRequiredDatabaseUrl();
 
 export const pool = new Pool({ connectionString: DATABASE_URL });
 

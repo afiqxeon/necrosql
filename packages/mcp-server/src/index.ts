@@ -1,11 +1,12 @@
 import readline from "node:readline";
 import { Pool } from "pg";
 import { extractLegacyAst } from "@necrosql/ast-extractor";
-import { calculatePayrollResurrected } from "@necrosql/resurrected-services";
+import {
+  calculatePayrollResurrected,
+  getRequiredDatabaseUrl,
+} from "@necrosql/resurrected-services";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ??
-  "postgres://necrosql:necrosql_password@legacy-db:5432/legacy_erp_1998";
+const DATABASE_URL = getRequiredDatabaseUrl();
 
 const pool = new Pool({ connectionString: DATABASE_URL });
 
