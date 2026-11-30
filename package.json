@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test:pbt": "tsx packages/pbt-verifier/src/runPbt.ts",
     "test:pbt:naive": "TARGET_MODE=naive tsx packages/pbt-verifier/src/runPbt.ts",

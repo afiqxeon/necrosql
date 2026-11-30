@@ -3,17 +3,13 @@ import {
   calculatePayrollResurrected,
   calculatePayrollNaiveFloat,
   type PayrollOutput,
-} from "../../../packages/resurrected-services/src/payroll1998.js";
-import {
   calculateInvoiceTaxResurrected,
   calculateInvoiceTaxNaiveFloat,
   type InvoiceTaxOutput,
-} from "../../../packages/resurrected-services/src/invoiceTax1998.js";
-import {
   calculateLoanInterestResurrected,
   calculateLoanInterestNaiveFloat,
   type LoanInterestOutput,
-} from "../../../packages/resurrected-services/src/loanInterest1998.js";
+} from "@necrosql/resurrected-services";
 import { pool } from "./pool.js";
 
 export type BenchmarkId =

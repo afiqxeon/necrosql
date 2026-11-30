@@ -1,0 +1,12 @@
+{
+  "name": "@necrosql/resurrected-services",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./payroll1998": "./src/payroll1998.ts",
+    "./invoiceTax1998": "./src/invoiceTax1998.ts",
+    "./loanInterest1998": "./src/loanInterest1998.ts"
+  }
+}

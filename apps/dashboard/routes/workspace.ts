@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
-import { extractLegacyAst } from "../../../packages/ast-extractor/src/index.js";
+import { extractLegacyAst } from "@necrosql/ast-extractor";
 
 export function handleWorkspace(
   _req: http.IncomingMessage,

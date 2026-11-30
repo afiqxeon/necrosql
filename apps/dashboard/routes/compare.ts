@@ -2,7 +2,7 @@ import type http from "node:http";
 import {
   calculatePayrollResurrected,
   calculatePayrollNaiveFloat,
-} from "../../../packages/resurrected-services/src/payroll1998.js";
+} from "@necrosql/resurrected-services";
 import { pool } from "../lib/pool.js";
 
 export function handleCompare(

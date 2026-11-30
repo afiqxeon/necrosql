@@ -1,7 +1,7 @@
 import readline from "node:readline";
 import { Pool } from "pg";
-import { extractLegacyAst } from "../../ast-extractor/src/index.js";
-import { calculatePayrollResurrected } from "../../resurrected-services/src/payroll1998.js";
+import { extractLegacyAst } from "@necrosql/ast-extractor";
+import { calculatePayrollResurrected } from "@necrosql/resurrected-services";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??

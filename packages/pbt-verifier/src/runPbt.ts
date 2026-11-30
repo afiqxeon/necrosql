@@ -4,7 +4,7 @@ import {
   calculatePayrollResurrected,
   calculatePayrollNaiveFloat,
   type PayrollOutput,
-} from "../../resurrected-services/src/payroll1998.js";
+} from "@necrosql/resurrected-services";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
