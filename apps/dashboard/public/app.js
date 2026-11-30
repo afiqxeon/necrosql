@@ -1,0 +1,718 @@
+let activeSqlFilename = "custom_legacy.sql";
+const corpusStore = {};
+let workspaceSamples = [];
+let activeModalSample = null;
+
+function openHowToModal() {
+  const modal = document.getElementById("howto-modal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+}
+
+function closeHowToModal() {
+  const modal = document.getElementById("howto-modal");
+  if (modal) {
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+document.addEventListener("keydown", function (event) {
+  if (event.key === "Escape") {
+    closeHowToModal();
+    closeSampleModal();
+  }
+});
+
+function setOutputEmptyState(isEmpty) {
+  const astEmpty = document.getElementById("ast-empty-state");
+  const astLoading = document.getElementById("ast-loading-state");
+  const astContent = document.getElementById("ast-content");
+  const tsEmpty = document.getElementById("ts-empty-state");
+  const tsQueued = document.getElementById("ts-queued-state");
+  const tsLoading = document.getElementById("ts-loading-state");
+  const tsCode = document.getElementById("ts-code");
+  const btnCopy = document.getElementById("btn-copy-ts");
+  const btnDownload = document.getElementById("btn-download-ts");
+
+  if (astLoading) astLoading.classList.add("hidden");
+  if (tsQueued) tsQueued.classList.add("hidden");
+  if (tsLoading) tsLoading.classList.add("hidden");
+
+  if (isEmpty) {
+    if (astEmpty) astEmpty.classList.remove("hidden");
+    if (astContent) {
+      astContent.classList.add("hidden");
+      astContent.classList.remove("pipeline-reveal");
+    }
+    if (tsEmpty) tsEmpty.classList.remove("hidden");
+    if (tsCode) {
+      tsCode.classList.add("hidden");
+      tsCode.classList.remove("pipeline-reveal");
+    }
+    if (btnCopy) btnCopy.disabled = true;
+    if (btnDownload) btnDownload.disabled = true;
+    const astBadge = document.getElementById("ast-badge");
+    const tsBadge = document.getElementById("ts-filename-badge");
+    if (astBadge) astBadge.textContent = "Awaiting SQL";
+    if (tsBadge) tsBadge.textContent = "—";
+  } else {
+    if (astEmpty) astEmpty.classList.add("hidden");
+    if (astContent) astContent.classList.remove("hidden");
+    if (tsEmpty) tsEmpty.classList.add("hidden");
+    if (tsCode) tsCode.classList.remove("hidden");
+    if (btnCopy) btnCopy.disabled = false;
+    if (btnDownload) btnDownload.disabled = false;
+  }
+}
+
+function renderTsPanel(tsFilename, tsCode) {
+  const badgeEl = document.getElementById("ts-filename-badge");
+  const codeEl = document.getElementById("ts-code");
+  if (badgeEl) badgeEl.textContent = tsFilename;
+  if (codeEl) codeEl.textContent = tsCode;
+  setOutputEmptyState(false);
+}
+
+function registerCorpus(filename, sql, analysis, tsFilename, tsCode) {
+  corpusStore[filename] = { sql, analysis, tsFilename, tsCode };
+}
+
+function renderDemoSamples(samples) {
+  const selectEl = document.getElementById("demo-sample-select");
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+  samples.forEach((sample, idx) => {
+    const option = document.createElement("option");
+    option.value = String(idx);
+    option.textContent = sample.isOracleBacked
+      ? sample.filename + " (Live PG16 Oracle)"
+      : sample.filename;
+    selectEl.appendChild(option);
+  });
+}
+
+function previewSelectedSample() {
+  const selectEl = document.getElementById("demo-sample-select");
+  if (!selectEl) return;
+  openSampleModal(Number(selectEl.value || 0));
+}
+
+function applySelectedSample() {
+  const selectEl = document.getElementById("demo-sample-select");
+  if (!selectEl) return;
+  const sample = workspaceSamples[Number(selectEl.value || 0)];
+  applySampleToEditor(sample);
+}
+
+function syncColumn1Controls() {
+  const editor = document.getElementById("sql-editor");
+  const btnClear = document.getElementById("btn-clear-sql");
+  const btnResurrect = document.getElementById("btn-resurrect-sql");
+  const selectEl = document.getElementById("demo-sample-select");
+  const btnPreview = document.getElementById("btn-preview-sample");
+  const btnApply = document.getElementById("btn-apply-sample");
+  const inpUpload = document.getElementById("inp-sql-file");
+  const lblUpload = document.getElementById("lbl-upload-sql");
+
+  const hasContent = Boolean(editor && editor.value.trim().length > 0);
+  if (btnClear) btnClear.classList.toggle("hidden", !hasContent);
+  if (btnResurrect) btnResurrect.classList.toggle("hidden", !hasContent);
+  if (selectEl) selectEl.disabled = hasContent;
+  if (btnPreview) btnPreview.disabled = hasContent;
+  if (btnApply) btnApply.disabled = hasContent;
+  if (inpUpload) inpUpload.disabled = hasContent;
+  if (lblUpload) lblUpload.classList.toggle("input-source-disabled", hasContent);
+}
+
+function applySampleToEditor(sample) {
+  if (!sample) return;
+  activeSqlFilename = sample.filename;
+  const selectEl = document.getElementById("demo-sample-select");
+  if (selectEl) {
+    const idx = workspaceSamples.findIndex((s) => s.filename === sample.filename);
+    if (idx >= 0) selectEl.value = String(idx);
+  }
+  const editor = document.getElementById("sql-editor");
+  if (editor) {
+    editor.value = sample.code;
+    editor.focus();
+  }
+  syncColumn1Controls();
+  document.getElementById("resurrect-status").textContent =
+    "Loaded " + sample.filename + '. Click "Resurrect SQL" to analyze, or "Clear" to switch samples.';
+}
+
+function openSampleModal(index) {
+  const sample = workspaceSamples[index];
+  if (!sample) return;
+  activeModalSample = sample;
+  document.getElementById("modal-sample-filename").textContent = sample.filename;
+  document.getElementById("modal-sample-desc").textContent = sample.description || sample.title || "";
+  document.getElementById("modal-sample-code").textContent = sample.code;
+  const badge = document.getElementById("modal-sample-badge");
+  if (badge) {
+    if (sample.isOracleBacked) badge.classList.remove("hidden");
+    else badge.classList.add("hidden");
+  }
+  const modal = document.getElementById("sample-preview-modal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+}
+
+function closeSampleModal() {
+  const modal = document.getElementById("sample-preview-modal");
+  if (modal) {
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+function applyModalSample() {
+  if (!activeModalSample) return;
+  applySampleToEditor(activeModalSample);
+  closeSampleModal();
+}
+
+function downloadModalSample() {
+  if (!activeModalSample) return;
+  const blob = new Blob([activeModalSample.code || ""], { type: "text/sql;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = activeModalSample.filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function clearSqlEditor() {
+  const editor = document.getElementById("sql-editor");
+  if (!editor) return;
+  editor.value = "";
+  editor.focus();
+  activeSqlFilename = "custom_legacy.sql";
+  setOutputEmptyState(true);
+  syncColumn1Controls();
+  resetProofLabLocked();
+  document.getElementById("resurrect-status").textContent =
+    'Editor cleared. Paste your legacy PL/pgSQL and click "Resurrect SQL".';
+}
+
+function handleSqlUpload(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  activeSqlFilename = file.name;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    document.getElementById("sql-editor").value = e.target.result;
+    syncColumn1Controls();
+    document.getElementById("resurrect-status").textContent =
+      "Loaded " + file.name + '. Click "Resurrect SQL" to analyze, or "Clear" to switch samples.';
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function renderAnalysisPanel(ast) {
+  if (!ast) return;
+  document.getElementById('ast-badge').textContent = (ast.branches?.length || 0) + ' CFG Branches | ' + (ast.roundingOps?.length || 0) + ' ROUND Ops';
+
+  const astEl = document.getElementById('ast-content');
+  astEl.innerHTML = '';
+
+  const earsTitle = document.createElement('div');
+  earsTitle.className = 'font-semibold text-purple-300 uppercase tracking-wider';
+  earsTitle.textContent = 'Synthesized EARS Requirements';
+  astEl.appendChild(earsTitle);
+
+  (ast.synthesizedEars || []).forEach(rule => {
+    const card = document.createElement('div');
+    card.className = 'p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200 font-mono';
+    card.textContent = rule;
+    astEl.appendChild(card);
+  });
+
+  const cfgTitle = document.createElement('div');
+  cfgTitle.className = 'font-semibold text-sky-300 uppercase tracking-wider pt-2';
+  cfgTitle.textContent = 'Control-Flow Graph (CFG) Nodes';
+  astEl.appendChild(cfgTitle);
+
+  (ast.branches || []).forEach(b => {
+    const row = document.createElement('div');
+    row.className = 'p-2 rounded bg-zinc-950 border border-zinc-800 flex justify-between font-mono';
+    row.innerHTML = '<span class="text-sky-400">' + b.id + ' [' + b.type + ']</span><span class="text-zinc-300">' + b.condition + ' (L' + b.line + ')</span>';
+    astEl.appendChild(row);
+  });
+}
+
+async function resurrectCustomSql() {
+  const btn = document.getElementById("btn-resurrect-sql");
+  const btnClear = document.getElementById("btn-clear-sql");
+  const btnCopy = document.getElementById("btn-copy-ts");
+  const btnDownload = document.getElementById("btn-download-ts");
+  const statusEl = document.getElementById("resurrect-status");
+  const sql = document.getElementById("sql-editor").value;
+
+  const astEmpty = document.getElementById("ast-empty-state");
+  const astLoading = document.getElementById("ast-loading-state");
+  const astContent = document.getElementById("ast-content");
+  const astBadge = document.getElementById("ast-badge");
+  const tsEmpty = document.getElementById("ts-empty-state");
+  const tsQueued = document.getElementById("ts-queued-state");
+  const tsLoading = document.getElementById("ts-loading-state");
+  const tsCode = document.getElementById("ts-code");
+  const tsBadge = document.getElementById("ts-filename-badge");
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="inline-spinner" aria-hidden="true"></span><span>Resurrecting...</span>';
+  if (btnClear) btnClear.disabled = true;
+  if (btnCopy) btnCopy.disabled = true;
+  if (btnDownload) btnDownload.disabled = true;
+
+  if (astEmpty) astEmpty.classList.add("hidden");
+  if (astContent) {
+    astContent.classList.add("hidden");
+    astContent.classList.remove("pipeline-reveal");
+  }
+  if (astLoading) astLoading.classList.remove("hidden");
+  if (astBadge) astBadge.textContent = "Extracting...";
+
+  if (tsEmpty) tsEmpty.classList.add("hidden");
+  if (tsCode) {
+    tsCode.classList.add("hidden");
+    tsCode.classList.remove("pipeline-reveal");
+  }
+  if (tsLoading) tsLoading.classList.add("hidden");
+  if (tsQueued) tsQueued.classList.remove("hidden");
+  if (tsBadge) tsBadge.textContent = "Queued...";
+
+  statusEl.textContent = "Validating syntax against PostgreSQL 16 & extracting AST...";
+
+  try {
+    const [res] = await Promise.all([
+      fetch("/api/resurrect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: activeSqlFilename, sql }),
+      }),
+      new Promise((resolve) => setTimeout(resolve, 450)),
+    ]);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Resurrection failed");
+
+    // Stage 1 Complete: Reveal Column 2 (AST & EARS), transition Column 3 to active synthesis
+    if (astLoading) astLoading.classList.add("hidden");
+    renderAnalysisPanel(data.analysis);
+    if (astContent) {
+      astContent.classList.remove("hidden");
+      void astContent.offsetWidth;
+      astContent.classList.add("pipeline-reveal");
+    }
+
+    if (tsQueued) tsQueued.classList.add("hidden");
+    if (tsLoading) tsLoading.classList.remove("hidden");
+    if (tsBadge) tsBadge.textContent = "Synthesizing...";
+    statusEl.textContent = "Synthesizing precision-safe Decimal.js + Zod TypeScript service...";
+
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    // Stage 2 Complete: Reveal Column 3 (Resurrected TS) & unlock Live Proof Lab
+    if (tsLoading) tsLoading.classList.add("hidden");
+    renderTsPanel(data.tsFilename, data.tsCode);
+    if (tsCode) {
+      void tsCode.offsetWidth;
+      tsCode.classList.add("pipeline-reveal");
+    }
+    registerCorpus(data.filename || activeSqlFilename, data.sql, data.analysis, data.tsFilename, data.tsCode);
+    updateProofLabForSql(data.sql || sql, data.activeBenchmark);
+
+    statusEl.innerHTML = '<span class="text-emerald-400">✓ Validated in PostgreSQL 16 & AST extracted (' + activeSqlFilename + ')</span>';
+  } catch (err) {
+    setOutputEmptyState(true);
+    statusEl.innerHTML = '<span class="text-rose-400">✗ ' + err.message + '</span>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Resurrect SQL";
+    if (btnClear) btnClear.disabled = false;
+  }
+}
+
+async function copyResurrectedTs() {
+  const codeEl = document.getElementById("ts-code");
+  const btn = document.getElementById("btn-copy-ts");
+  if (!codeEl) return;
+
+  try {
+    await navigator.clipboard.writeText(codeEl.textContent || "");
+    const original = btn.textContent;
+    btn.textContent = "Copied!";
+    btn.classList.add("border-emerald-500", "text-emerald-400");
+    setTimeout(() => {
+      btn.textContent = original;
+      btn.classList.remove("border-emerald-500", "text-emerald-400");
+    }, 1500);
+  } catch {
+    alert("Clipboard access denied.");
+  }
+}
+
+function downloadResurrectedTs() {
+  const codeEl = document.getElementById("ts-code");
+  const badgeEl = document.getElementById("ts-filename-badge");
+  if (!codeEl) return;
+
+  const filename = (badgeEl?.textContent || "resurrected_service.ts").trim();
+  const blob = new Blob([codeEl.textContent || ""], { type: "text/typescript;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+let activePbtBenchmark = null;
+
+const BENCHMARK_LABELS = {
+  payroll_1998: "payroll_1998.sql",
+  invoice_tax_1998: "invoice_tax_1998.sql",
+  loan_interest_1998: "loan_interest_1998.sql",
+};
+
+function detectBenchmarkFromSql(sql) {
+  const lower = (sql || "").toLowerCase();
+  if (lower.includes("sp_calc_payroll_1998")) {
+    return { id: "payroll_1998", label: "payroll_1998.sql" };
+  }
+  if (lower.includes("sp_calc_invoice_1998")) {
+    return { id: "invoice_tax_1998", label: "invoice_tax_1998.sql" };
+  }
+  if (lower.includes("sp_calc_loan_interest_1998")) {
+    return { id: "loan_interest_1998", label: "loan_interest_1998.sql" };
+  }
+  return null;
+}
+
+function hidePbtOverlay() {
+  const overlay = document.getElementById("pbt-overlay");
+  const loadingEl = document.getElementById("pbt-overlay-loading");
+  const passEl = document.getElementById("pbt-overlay-pass");
+  if (overlay) overlay.classList.add("hidden");
+  if (loadingEl) loadingEl.classList.remove("hidden");
+  if (passEl) passEl.classList.add("hidden");
+}
+
+function resetProofLabLocked() {
+  activePbtBenchmark = null;
+  hidePbtOverlay();
+  const btnNaive = document.getElementById("btn-naive");
+  const proveFooter = document.getElementById("pbt-prove-footer");
+  const btnResurrected = document.getElementById("btn-resurrected");
+  const badgeEl = document.getElementById("pbt-benchmark-badge");
+  const statusEl = document.getElementById("pbt-status");
+  const scoreEl = document.getElementById("pbt-score");
+  const detailEl = document.getElementById("pbt-detail");
+
+  if (btnNaive) {
+    btnNaive.classList.remove("hidden");
+    btnNaive.disabled = true;
+    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+  }
+  if (proveFooter) proveFooter.classList.add("hidden");
+  if (btnResurrected) {
+    btnResurrected.disabled = true;
+    btnResurrected.classList.add("hidden");
+    btnResurrected.classList.remove("pbt-next-step-highlight");
+  }
+  if (badgeEl) badgeEl.textContent = "Active Benchmark: None (Awaiting Resurrection)";
+  if (statusEl) {
+    statusEl.textContent =
+      "Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.";
+    statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+  }
+  if (scoreEl) {
+    scoreEl.textContent = "—";
+    scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+  }
+  if (detailEl) {
+    detailEl.textContent = "";
+    detailEl.classList.add("hidden");
+  }
+}
+
+function resetProofLabReplay() {
+  if (!activePbtBenchmark) {
+    resetProofLabLocked();
+    return;
+  }
+  hidePbtOverlay();
+  const btnNaive = document.getElementById("btn-naive");
+  const proveFooter = document.getElementById("pbt-prove-footer");
+  const btnResurrected = document.getElementById("btn-resurrected");
+  const statusEl = document.getElementById("pbt-status");
+  const scoreEl = document.getElementById("pbt-score");
+  const detailEl = document.getElementById("pbt-detail");
+
+  if (btnNaive) {
+    btnNaive.classList.remove("hidden");
+    btnNaive.disabled = false;
+    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+  }
+  if (proveFooter) proveFooter.classList.add("hidden");
+  if (btnResurrected) {
+    btnResurrected.disabled = true;
+    btnResurrected.classList.add("hidden");
+    btnResurrected.classList.remove("pbt-next-step-highlight");
+  }
+  if (statusEl) {
+    statusEl.textContent =
+      "Ready. Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
+    statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+  }
+  if (scoreEl) {
+    scoreEl.textContent = "—";
+    scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+  }
+  if (detailEl) {
+    detailEl.textContent = "";
+    detailEl.classList.add("hidden");
+  }
+}
+
+function updateProofLabForSql(sql, apiBenchmarkId) {
+  hidePbtOverlay();
+  const match =
+    apiBenchmarkId && BENCHMARK_LABELS[apiBenchmarkId]
+      ? { id: apiBenchmarkId, label: BENCHMARK_LABELS[apiBenchmarkId] }
+      : detectBenchmarkFromSql(sql || "");
+  const btnNaive = document.getElementById("btn-naive");
+  const proveFooter = document.getElementById("pbt-prove-footer");
+  const btnResurrected = document.getElementById("btn-resurrected");
+  const badgeEl = document.getElementById("pbt-benchmark-badge");
+  const statusEl = document.getElementById("pbt-status");
+  const scoreEl = document.getElementById("pbt-score");
+  const detailEl = document.getElementById("pbt-detail");
+
+  if (btnNaive) {
+    btnNaive.classList.remove("hidden");
+    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+  }
+  if (proveFooter) proveFooter.classList.add("hidden");
+  if (btnResurrected) {
+    btnResurrected.disabled = true;
+    btnResurrected.classList.add("hidden");
+    btnResurrected.classList.remove("pbt-next-step-highlight");
+  }
+  if (detailEl) {
+    detailEl.textContent = "";
+    detailEl.classList.add("hidden");
+  }
+  if (scoreEl) {
+    scoreEl.textContent = "—";
+    scoreEl.className = "text-2xl font-mono font-bold text-emerald-400";
+  }
+
+  if (match) {
+    activePbtBenchmark = match.id;
+    if (btnNaive) btnNaive.disabled = false;
+    if (badgeEl) badgeEl.textContent = "Active Benchmark: " + match.label;
+    if (statusEl) {
+      statusEl.textContent =
+        "Ready. Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
+      statusEl.className = "text-lg font-bold text-zinc-200 mt-1";
+    }
+  } else {
+    activePbtBenchmark = null;
+    if (btnNaive) btnNaive.disabled = true;
+    if (badgeEl) badgeEl.textContent = "Active Benchmark: Custom SQL (AST/EARS Only)";
+    if (statusEl) {
+      statusEl.textContent =
+        "Custom SQL is verified via Live PG16 syntax check + AST/EARS synthesis. Live 1,000-run PBT execution is sandboxed to the 3 registered benchmarks (payroll_1998.sql, invoice_tax_1998.sql, loan_interest_1998.sql).";
+      statusEl.className = "text-sm font-medium text-slate-600 mt-1";
+    }
+  }
+}
+
+async function loadWorkspace() {
+  const res = await fetch('/api/workspace');
+  const data = await res.json();
+  workspaceSamples = data.samples || [];
+  renderDemoSamples(workspaceSamples);
+  setOutputEmptyState(true);
+  syncColumn1Controls();
+  resetProofLabLocked();
+}
+
+function escapeDriftHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatDriftCounterexampleHtml(ce) {
+  if (!ce || typeof ce !== "object") {
+    return escapeDriftHtml(JSON.stringify(ce, null, 2));
+  }
+  const legacyObj = ce.legacySql && typeof ce.legacySql === "object" ? ce.legacySql : {};
+  const tsObj = ce.typeScript && typeof ce.typeScript === "object" ? ce.typeScript : {};
+  const topKeys = Object.keys(ce);
+  const lines = ['<span class="drift-val-neutral">{</span>'];
+
+  topKeys.forEach((topKey, topIdx) => {
+    const isLastTop = topIdx === topKeys.length - 1;
+    const comma = isLastTop ? "" : ",";
+    const val = ce[topKey];
+
+    if (topKey === "legacySql" || topKey === "typeScript") {
+      const blockClass = topKey === "legacySql" ? "drift-block-legacy" : "drift-block-ts";
+      const mismatchClass = topKey === "legacySql" ? "drift-mismatch-legacy" : "drift-mismatch-ts";
+      const obj = val && typeof val === "object" ? val : {};
+      const subKeys = Object.keys(obj);
+      lines.push('  <span class="' + blockClass + '">"' + escapeDriftHtml(topKey) + '": {</span>');
+      subKeys.forEach((k, i) => {
+        const subComma = i === subKeys.length - 1 ? "" : ",";
+        const serialized = JSON.stringify(obj[k]);
+        const differs = legacyObj[k] !== tsObj[k];
+        const valHtml = differs
+          ? '<span class="' + mismatchClass + '">' + escapeDriftHtml(serialized) + "</span>"
+          : escapeDriftHtml(serialized);
+        lines.push(
+          '    <span class="' + blockClass + '">"' + escapeDriftHtml(k) + '": ' + valHtml + subComma + "</span>",
+        );
+      });
+      lines.push('  <span class="' + blockClass + '">}' + comma + "</span>");
+    } else if (val && typeof val === "object" && !Array.isArray(val)) {
+      const subKeys = Object.keys(val);
+      lines.push(
+        '  <span class="drift-key-muted">"' +
+          escapeDriftHtml(topKey) +
+          '"</span><span class="drift-val-neutral">: {</span>',
+      );
+      subKeys.forEach((k, i) => {
+        const subComma = i === subKeys.length - 1 ? "" : ",";
+        lines.push(
+          '    <span class="drift-key-muted">"' +
+            escapeDriftHtml(k) +
+            '"</span><span class="drift-val-neutral">: ' +
+            escapeDriftHtml(JSON.stringify(val[k])) +
+            subComma +
+            "</span>",
+        );
+      });
+      lines.push('  <span class="drift-val-neutral">}' + comma + "</span>");
+    } else {
+      lines.push(
+        '  <span class="drift-key-muted">"' +
+          escapeDriftHtml(topKey) +
+          '"</span><span class="drift-val-neutral">: ' +
+          escapeDriftHtml(JSON.stringify(val)) +
+          comma +
+          "</span>",
+      );
+    }
+  });
+
+  lines.push('<span class="drift-val-neutral">}</span>');
+  return lines.join("\n");
+}
+
+async function runPbt(mode) {
+  if (!activePbtBenchmark) return;
+  const statusEl = document.getElementById('pbt-status');
+  const scoreEl = document.getElementById('pbt-score');
+  const detailEl = document.getElementById('pbt-detail');
+  const btnNaive = document.getElementById('btn-naive');
+  const proveFooter = document.getElementById('pbt-prove-footer');
+  const btnResurrected = document.getElementById('btn-resurrected');
+
+  if (mode === 'resurrected') {
+    if (btnResurrected) {
+      btnResurrected.classList.remove('pbt-next-step-highlight');
+      btnResurrected.disabled = true;
+    }
+    const overlay = document.getElementById('pbt-overlay');
+    const loadingEl = document.getElementById('pbt-overlay-loading');
+    const passEl = document.getElementById('pbt-overlay-pass');
+    const passTextEl = document.getElementById('pbt-overlay-pass-text');
+    const overlayScoreEl = document.getElementById('pbt-overlay-score');
+
+    if (overlay) overlay.classList.remove('hidden');
+    if (loadingEl) loadingEl.classList.remove('hidden');
+    if (passEl) passEl.classList.add('hidden');
+
+    const [res] = await Promise.all([
+      fetch('/api/pbt/run?mode=resurrected&runs=1000&benchmark=' + encodeURIComponent(activePbtBenchmark), { method: 'POST' }),
+      new Promise((resolve) => setTimeout(resolve, 650)),
+    ]);
+    const data = await res.json();
+
+    if (loadingEl) loadingEl.classList.add('hidden');
+    if (data.status === 'PASSED') {
+      if (proveFooter) proveFooter.classList.add('hidden');
+      if (btnResurrected) btnResurrected.classList.add('hidden');
+      if (passEl) passEl.classList.remove('hidden');
+      if (passTextEl) {
+        passTextEl.textContent =
+          data.executedRuns + '/' + data.scheduledRuns + ' randomized runs matched Live PostgreSQL 16 (' + data.durationMs + 'ms).';
+      }
+      if (overlayScoreEl) overlayScoreEl.textContent = data.equivalenceScore;
+    } else {
+      hidePbtOverlay();
+      if (btnResurrected) btnResurrected.disabled = false;
+      statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
+      statusEl.className = 'text-lg font-bold text-rose-400 mt-1';
+      scoreEl.textContent = 'DRIFT';
+      scoreEl.className = 'text-2xl font-mono font-bold text-rose-400';
+      detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
+      detailEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  statusEl.textContent = 'Running fast-check Differential PBT Oracle (NAIVE | ' + activePbtBenchmark + ') against PostgreSQL 16...';
+  statusEl.className = 'text-lg font-bold text-amber-400 mt-1';
+  scoreEl.textContent = '...';
+  detailEl.classList.add('hidden');
+
+  const res = await fetch('/api/pbt/run?mode=naive&runs=1000&benchmark=' + encodeURIComponent(activePbtBenchmark), { method: 'POST' });
+  const data = await res.json();
+
+  if (data.status === 'PASSED') {
+    statusEl.textContent = 'PASS: ' + data.executedRuns + '/' + data.scheduledRuns + ' randomized runs matched PostgreSQL 16 with ZERO drift (' + data.durationMs + 'ms).';
+    statusEl.className = 'text-lg font-bold text-emerald-400 mt-1';
+    scoreEl.textContent = data.equivalenceScore;
+    scoreEl.className = 'text-2xl font-mono font-bold text-emerald-400';
+  } else {
+    statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
+    statusEl.className = 'text-lg font-bold text-rose-400 mt-1';
+    scoreEl.textContent = 'DRIFT';
+    scoreEl.className = 'text-2xl font-mono font-bold text-rose-400';
+    detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
+    detailEl.classList.remove('hidden');
+
+    if (btnNaive) {
+      btnNaive.disabled = true;
+      btnNaive.classList.add('hidden');
+    }
+    if (proveFooter) proveFooter.classList.remove('hidden');
+    if (btnResurrected) {
+      btnResurrected.classList.remove('hidden');
+      btnResurrected.disabled = false;
+      btnResurrected.classList.add('pbt-next-step-highlight');
+    }
+  }
+}
+
+loadWorkspace();
