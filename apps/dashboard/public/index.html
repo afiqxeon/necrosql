@@ -118,9 +118,10 @@
                 id="btn-apply-sample"
                 type="button"
                 onclick="applySelectedSample()"
-                class="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100"
+                title="Load the selected demo sample into the SQL editor below"
+                class="rounded-md px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap"
               >
-                Apply
+                Apply ↓
               </button>
             </div>
           </div>
@@ -190,15 +191,35 @@
             <button type="button" onclick="openKiroArtifactModal('steering')" class="kiro-pill kiro-pill--steering kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Steering: Zero-Float</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
           </div>
           <div class="col-header-row2">
-            <span id="ts-filename-badge" class="rounded bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300">
-              —
-            </span>
-            <div class="flex items-center gap-2 shrink-0">
+            <div id="ts-view-toggle" class="ts-view-toggle" role="tablist" aria-label="TypeScript view mode">
+              <button
+                type="button"
+                id="btn-ts-view-code"
+                role="tab"
+                aria-selected="true"
+                onclick="setTsViewMode('code')"
+                class="ts-view-tab ts-view-tab--active"
+              >
+                Resurrected TS
+              </button>
+              <button
+                type="button"
+                id="btn-ts-view-diff"
+                role="tab"
+                aria-selected="false"
+                disabled
+                onclick="setTsViewMode('diff')"
+                class="ts-view-tab"
+              >
+                Diff vs Naive
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
               <button
                 id="btn-copy-ts"
                 onclick="copyResurrectedTs()"
                 disabled
-                class="rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-400 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Copy .ts
               </button>
@@ -206,7 +227,7 @@
                 id="btn-download-ts"
                 onclick="downloadResurrectedTs()"
                 disabled
-                class="rounded border border-zinc-700 bg-zinc-800/60 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                class="rounded border border-zinc-700 bg-zinc-800/60 px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Download .ts
               </button>
@@ -232,7 +253,19 @@
             <div class="pipeline-bar pipeline-bar--emerald"></div>
           </div>
         </div>
-        <pre id="ts-code" class="hidden font-mono text-zinc-300 bg-zinc-950 rounded-lg"></pre>
+        <div id="ts-code-shell" class="hidden ts-code-shell">
+          <div class="ts-ide-header">
+            <span class="ts-ide-dot" aria-hidden="true"></span>
+            <span id="ts-filename-badge" class="font-mono text-[11px] text-slate-200">—</span>
+          </div>
+          <pre id="ts-code" class="font-mono text-zinc-300"></pre>
+          <div id="ts-diff-view" class="hidden font-mono text-xs">
+            <div class="ts-diff-banner">
+              Kiro Steering Guardrail: Blocked native JS float operators &amp; Math.round
+            </div>
+            <div id="ts-diff-lines" class="ts-diff-lines"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -243,55 +276,206 @@
       <div class="h-px flex-1 bg-slate-200"></div>
     </div>
 
-    <!-- Live Proof Lab: PostgreSQL 16 Verification -->
-    <section class="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">LIVE PROOF LAB — POSTGRESQL 16 VERIFICATION</h2>
-            <span id="pbt-benchmark-badge" class="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700">
-              Active Benchmark: None (Awaiting Resurrection)
-            </span>
-            <button type="button" onclick="openKiroArtifactModal('hooks')" class="kiro-pill kiro-pill--hook kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Hook: PBT Guardrail</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
-          </div>
-          <p class="mt-1 text-xs text-slate-500">
-            Differential Property-Based Testing proving NecroSQL's Decimal.js output matches live PostgreSQL 16 with zero rounding drift.
-          </p>
-        </div>
+    <!-- Compact Teaser Action Strip -->
+    <section id="lab-teaser-strip" class="lab-teaser-strip">
+      <div class="lab-teaser-left">
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="runPbt('naive')" id="btn-naive" disabled class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45">
-            1. Expose Bug: Naive Float PBT
+          <span id="lab-teaser-pill" class="lab-teaser-pill">Live Proof Lab · PostgreSQL 16 Oracle</span>
+          <button type="button" onclick="openKiroArtifactModal('hooks')" class="kiro-pill kiro-pill--hook kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Hook: PBT Guardrail</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
+        </div>
+        <p id="lab-teaser-caption" class="mt-1.5 text-xs text-slate-600">
+          Unit tests pass. Production silently leaks 1 cent. Watch native JS floats break live against PostgreSQL 16.
+        </p>
+      </div>
+      <div class="lab-teaser-right">
+        <span id="lab-teaser-verified-pill" class="hidden lab-teaser-verified-pill">✓ 100.0000% Verified</span>
+        <button
+          type="button"
+          id="btn-open-verification-lab"
+          onclick="openVerificationLabModal()"
+          class="lab-teaser-cta lab-teaser-cta--idle"
+        >
+          See It Break Live →
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="app-footer-inner max-w-7xl mx-auto">
+      <div>
+        <strong class="app-footer-brand">NecroSQL</strong> · Kiroween 2026 (Resurrection Category)
+      </div>
+      <div>
+        Powered by Kiro Specs, Steering &amp; Hooks · PostgreSQL 16 · Decimal.js · Zod · fast-check · MIT License
+      </div>
+    </div>
+  </footer>
+
+  <!-- Focused Verification Lab Modal -->
+  <div
+    id="verification-lab-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Live Proof Lab — PostgreSQL 16 Verification"
+    onclick="if (event.target === this) closeVerificationLabModal()"
+    class="lab-modal-backdrop fixed inset-0 hidden items-center justify-center p-4"
+  >
+    <div id="verification-lab-dialog" class="lab-modal-dialog">
+    <!-- Standalone Verification Lab (Unified Single-Card Shell) -->
+    <section id="verification-lab-card" class="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+      <!-- Single Unified Header -->
+      <div class="lab-header-wrap">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
+          <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-800">Live Proof Lab — PostgreSQL 16 Verification</h2>
+          <label class="lab-benchmark-pill">
+            <span class="lab-benchmark-prefix">Benchmark:</span>
+            <select
+              id="lab-benchmark-select"
+              onchange="setLabBenchmark(this.value)"
+              class="lab-benchmark-select"
+              aria-label="Select benchmark procedure"
+            >
+              <option value="payroll_1998">payroll_1998.sql</option>
+              <option value="invoice_tax_1998">invoice_tax_1998.sql</option>
+              <option value="loan_interest_1998">loan_interest_1998.sql</option>
+            </select>
+          </label>
+          <button type="button" onclick="openKiroArtifactModal('hooks')" class="kiro-pill kiro-pill--hook kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Hook: PBT Guardrail</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
+          </div>
+          <button
+            id="btn-lab-modal-close"
+            type="button"
+            onclick="closeVerificationLabModal()"
+            class="rounded-md px-2.5 py-1 text-base font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            aria-label="Close Verification Lab modal"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div id="lab-tab-bar" class="lab-tab-bar" role="tablist" aria-label="Verification Lab Modes">
+          <button
+            type="button"
+            id="btn-lab-tab-pbt"
+            role="tab"
+            aria-selected="true"
+            onclick="setLabTab('pbt')"
+            class="lab-tab lab-tab--active"
+          >
+            <svg class="lab-tab-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 1.75L13 3.75V7.5C13 10.7 10.9 13.45 8 14.25C5.1 13.45 3 10.7 3 7.5V3.75L8 1.75Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M5.75 8L7.25 9.5L10.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Differential PBT (1,000 Runs)</span>
+          </button>
+          <button
+            type="button"
+            id="btn-lab-tab-sandbox"
+            role="tab"
+            aria-selected="false"
+            onclick="setLabTab('sandbox')"
+            class="lab-tab"
+          >
+            <svg class="lab-tab-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.5 4.5H13.5M2.5 8H13.5M2.5 11.5H13.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor"/>
+              <circle cx="10.5" cy="8" r="1.4" fill="currentColor"/>
+              <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor"/>
+            </svg>
+            <span>Interactive 3-Way Sandbox</span>
           </button>
         </div>
       </div>
 
-      <!-- Telemetry Banner -->
-      <div id="pbt-banner" class="relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-400">Differential PBT Oracle Telemetry</h2>
-            <p id="pbt-status" class="text-lg font-bold text-zinc-200 mt-1">Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.</p>
-          </div>
-          <div class="text-right">
-            <div class="text-xs text-zinc-400">Equivalence Score</div>
-            <div id="pbt-score" class="text-2xl font-mono font-bold text-emerald-400">—</div>
+      <!-- Tab 1: Differential PBT (1,000 Runs) -->
+      <div id="lab-pane-pbt" class="space-y-4">
+        <div class="pbt-subheader-row">
+          <p class="pbt-subheader-desc text-xs text-slate-500">
+            Differential Property-Based Testing proving NecroSQL's Decimal.js output matches live PostgreSQL 16 with zero rounding drift.
+          </p>
+          <div id="pbt-action-slot" class="shrink-0 flex items-center">
+            <button onclick="runPbt('naive')" id="btn-naive" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap">
+              1. Expose Bug: Naive Float PBT
+            </button>
+            <button onclick="runPbt('resurrected')" id="btn-resurrected" disabled class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap">
+              2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)
+            </button>
           </div>
         </div>
-        <pre id="pbt-detail" class="hidden mt-4 p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
 
-        <!-- Frosted-Glass Processing & PASS Overlay -->
-        <div id="pbt-overlay" class="pbt-overlay hidden">
-          <div id="pbt-overlay-loading" class="pbt-cert-card flex flex-col items-center justify-center gap-3 text-center">
-            <div class="pbt-spinner" aria-hidden="true"></div>
-            <p class="text-sm font-semibold text-slate-800">
-              Running 1,000 randomized differential tests against PostgreSQL 16...
-            </p>
+        <!-- Telemetry Banner (Hidden when Inline Execution or Verified Banner is active) -->
+        <div id="pbt-banner" class="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Differential PBT Oracle Telemetry</h3>
+              <p id="pbt-status" class="text-base font-bold text-slate-800 mt-1">Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs text-slate-500">Equivalence Score</div>
+              <div id="pbt-score" class="text-2xl font-mono font-bold pbt-score--neutral">—</div>
+            </div>
           </div>
-          <div id="pbt-overlay-pass" class="pbt-cert-card hidden">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                ✓ Differential PBT Verified
+
+          <!-- Compact 3-Column Counterexample Strip -->
+          <div id="pbt-drift-strip" class="hidden mt-3 space-y-2.5">
+            <div id="pbt-drift-grid" class="pbt-drift-grid"></div>
+            <details id="pbt-raw-json-details" class="pbt-raw-json-details">
+              <summary class="pbt-raw-json-summary">
+                <svg class="pbt-drift-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>View Raw JSON</span>
+              </summary>
+              <pre id="pbt-detail" class="mt-2 p-3 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- Inline PBT Execution Banner (Replaces Blurred Overlay) -->
+        <div id="pbt-exec-banner" class="pbt-exec-banner pbt-exec-banner--resurrected hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="pbt-exec-spinner" aria-hidden="true"></span>
+              <div>
+                <h3 id="pbt-exec-title" class="text-sm font-bold text-slate-900">
+                  Running 1,000 randomized differential tests...
+                </h3>
+                <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span class="pbt-exec-badge">
+                    <span class="sandbox-pulse-dot sandbox-pulse-dot--indigo"></span>
+                    <span>Live PostgreSQL 16 Oracle</span>
+                  </span>
+                  <span class="pbt-exec-badge">
+                    <span id="pbt-exec-engine-dot" class="sandbox-pulse-dot sandbox-pulse-dot--emerald"></span>
+                    <span id="pbt-exec-engine-label">fast-check 1,000 Runs</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <span class="pbt-exec-pill">EXECUTING...</span>
+          </div>
+          <div class="pbt-exec-progress-track">
+            <div class="pbt-exec-progress-bar"></div>
+          </div>
+        </div>
+
+        <!-- Inline Verified Success Banner (Replaces Blurred Overlay) -->
+        <div id="pbt-verified-banner" class="pbt-verified-banner hidden">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                ✓ DIFFERENTIAL PBT VERIFIED
               </span>
+              <h3 class="text-base font-bold text-emerald-950">Zero Rounding Drift Proven</h3>
+              <p id="pbt-verified-text" class="text-xs text-emerald-800"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <div class="text-right">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Equivalence Score</div>
+                <div id="pbt-verified-score" class="pbt-cert-score font-mono">100.0000%</div>
+              </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button
                   id="btn-download-audit-md"
@@ -319,42 +503,122 @@
                 </button>
               </div>
             </div>
-            <div class="mt-3.5 flex flex-wrap items-center justify-between gap-6">
-              <div>
-                <h3 class="text-base font-bold text-emerald-900">Zero Rounding Drift Proven</h3>
-                <p id="pbt-overlay-pass-text" class="mt-0.5 text-xs text-slate-600"></p>
+          </div>
+        </div>
+
+        <!-- Collapsible Drift Counterexample Accordion (When Naive Float Was Exposed Prior) -->
+        <details id="pbt-drift-accordion" class="pbt-drift-accordion hidden">
+          <summary class="pbt-drift-summary">
+            <span class="pbt-drift-summary-left">
+              <svg class="pbt-drift-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>View Exposed 1-Cent Drift Counterexample</span>
+            </span>
+            <span class="pbt-drift-tag">Prior Naive Float Run</span>
+          </summary>
+          <pre id="pbt-drift-accordion-body" class="mt-3 p-4 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono overflow-x-auto text-amber-300"></pre>
+        </details>
+      </div>
+
+      <!-- Tab 2: Interactive 3-Way Sandbox -->
+      <div id="lab-pane-sandbox" class="hidden space-y-4">
+        <div id="sandbox-locked-state" class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
+          Select and resurrect one of the 3 built-in benchmarks (<code>payroll_1998.sql</code>, <code>invoice_tax_1998.sql</code>, <code>loan_interest_1998.sql</code>) in Steps 1–3 above to unlock the Interactive 3-Way Sandbox.
+        </div>
+
+        <div id="sandbox-active-body" class="hidden space-y-4">
+          <!-- Subheader Strip -->
+          <div class="sandbox-subheader">
+            <span class="text-xs text-slate-500">Compare Live PostgreSQL 16, Naive JS Float, and NecroSQL Decimal.js on any custom input.</span>
+            <button
+              type="button"
+              id="btn-sandbox-preset"
+              onclick="loadSandboxDriftPreset()"
+              title="Auto-fill a known IEEE-754 rounding drift case and run comparison"
+              class="sandbox-preset-chip"
+            >
+              ⚡ Load 1-Cent Drift Preset
+            </button>
+          </div>
+
+          <!-- Single-Row Aligned Controls -->
+          <div class="sandbox-controls-row">
+            <div id="sandbox-inputs" class="sandbox-inputs-flex"></div>
+            <div class="sandbox-actions-row">
+              <button
+                type="button"
+                id="btn-sandbox-clear"
+                onclick="clearSandboxForm()"
+                class="rounded-lg border border-slate-200 bg-transparent px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                id="btn-sandbox-run"
+                onclick="runSandboxComparison()"
+                disabled
+                title="Compare the values currently typed in the form above"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+              >
+                Compare
+              </button>
+            </div>
+          </div>
+
+          <!-- Reserved Result Stage (Zero Layout Shift) -->
+          <div id="sandbox-stage" class="sandbox-stage">
+            <div id="sandbox-empty-state" class="sandbox-empty-state">
+              <p class="text-xs text-slate-500">
+                Ready to compare — enter values above or click <strong class="text-indigo-700">⚡ Load 1-Cent Drift Preset</strong> to test all 3 engines live.
+              </p>
+            </div>
+
+            <!-- 3-Engine Execution Animation -->
+            <div id="sandbox-loading" class="hidden sandbox-exec-card">
+              <div class="sandbox-engine-strip">
+                <div class="sandbox-engine-item">
+                  <span class="sandbox-pulse-dot sandbox-pulse-dot--indigo"></span>
+                  <div>
+                    <div class="text-xs font-semibold text-slate-800">Live PostgreSQL 16 (Oracle)</div>
+                    <div class="text-[11px] text-slate-500">Executing PL/pgSQL...</div>
+                  </div>
+                </div>
+                <div class="sandbox-engine-item">
+                  <span class="sandbox-pulse-dot sandbox-pulse-dot--amber"></span>
+                  <div>
+                    <div class="text-xs font-semibold text-slate-800">Naive JS Float</div>
+                    <div class="text-[11px] text-slate-500">Evaluating IEEE-754...</div>
+                  </div>
+                </div>
+                <div class="sandbox-engine-item">
+                  <span class="sandbox-pulse-dot sandbox-pulse-dot--emerald"></span>
+                  <div>
+                    <div class="text-xs font-semibold text-slate-800">NecroSQL Decimal.js</div>
+                    <div class="text-[11px] text-slate-500">Verifying ROUND_HALF_UP...</div>
+                  </div>
+                </div>
               </div>
-              <div class="shrink-0 text-right">
-                <div class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Equivalence Score</div>
-                <div id="pbt-overlay-score" class="pbt-cert-score font-mono">100.0000%</div>
+              <div class="sandbox-skeleton-rows">
+                <div class="sandbox-skeleton-row"></div>
+                <div class="sandbox-skeleton-row"></div>
+                <div class="sandbox-skeleton-row"></div>
               </div>
             </div>
+
+            <div id="sandbox-error" class="hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"></div>
+
+            <div id="sandbox-results" class="hidden overflow-x-auto"></div>
           </div>
         </div>
       </div>
-
-      <!-- Footer Row for Step 2 (Revealed After Drift Caught) -->
-      <div id="pbt-prove-footer" class="hidden mt-3 flex justify-end">
-        <button onclick="runPbt('resurrected')" id="btn-resurrected" disabled class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45">
-          2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)
-        </button>
-      </div>
     </section>
-  </main>
-
-  <footer class="app-footer">
-    <div class="app-footer-inner max-w-7xl mx-auto">
-      <div>
-        <strong class="app-footer-brand">NecroSQL</strong> · Kiroween 2026 (Resurrection Category)
-      </div>
-      <div>
-        Powered by Kiro Specs, Steering &amp; Hooks · PostgreSQL 16 · Decimal.js · Zod · fast-check · MIT License
-      </div>
     </div>
-  </footer>
+  </div>
 
   <!-- Sample Preview Modal -->
-  <div id="sample-preview-modal" onclick="if (event.target === this) closeSampleModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+  <div id="sample-preview-modal" onclick="if (event.target === this) closeSampleModal()" class="modal-top-layer fixed inset-0 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
       <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
         <div class="flex items-center gap-2">
@@ -385,13 +649,13 @@
     aria-modal="true"
     aria-labelledby="howto-modal-title"
     onclick="if (event.target === this) closeHowToModal()"
-    class="howto-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4"
+    class="howto-backdrop modal-top-layer fixed inset-0 hidden items-center justify-center p-4"
   >
     <div class="flex max-h-[88vh] w-full max-w-xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
       <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
         <div>
           <h2 id="howto-modal-title" class="text-base font-bold text-slate-900">How to Use NecroSQL</h2>
-          <p class="mt-0.5 text-xs text-slate-500">From 1998 PL/pgSQL to mathematically verified TypeScript in 4 steps.</p>
+          <p class="mt-0.5 text-xs text-slate-500">From 1998 PL/pgSQL to mathematically verified TypeScript in 3 steps.</p>
         </div>
         <button
           id="btn-howto-close"
@@ -404,44 +668,52 @@
         </button>
       </div>
 
-      <div class="flex-1 space-y-3 overflow-auto p-6">
+      <div class="flex-1 space-y-3 overflow-auto p-5">
         <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
           <span class="howto-step-badge howto-step-badge--amber">1</span>
           <div class="text-xs leading-relaxed text-slate-700">
-            <div class="font-semibold text-slate-900">Load Legacy SQL</div>
-            <p class="mt-0.5 text-slate-600">
-              Select a 1998 benchmark (<code class="font-mono text-slate-800">payroll_1998.sql</code>, <code class="font-mono text-slate-800">invoice_tax_1998.sql</code>, or <code class="font-mono text-slate-800">loan_interest_1998.sql</code>) and click <strong>Apply</strong>—or upload/paste your own PL/pgSQL procedure.
-            </p>
+            <div class="font-semibold text-slate-900">Load Legacy 1998 SQL</div>
+            <ul class="mt-1 space-y-1 text-slate-600 list-disc pl-4">
+              <li>
+                Pick one of the 3 built-in PostgreSQL 16 benchmarks (<code class="font-mono text-slate-800">payroll_1998.sql</code>, <code class="font-mono text-slate-800">invoice_tax_1998.sql</code>, <code class="font-mono text-slate-800">loan_interest_1998.sql</code>) and click <strong>Apply ↓</strong> — or paste / <strong>Upload .sql</strong> your own PL/pgSQL procedure.
+              </li>
+              <li>
+                Click <strong>Resurrect SQL</strong> to validate syntax live in PostgreSQL 16, extract the deterministic AST &amp; Kiro EARS specs (Column 2), and synthesize precision-safe TypeScript (<code class="font-mono text-slate-800">Decimal.js</code> + <code class="font-mono text-slate-800">Zod</code>) in Column 3.
+              </li>
+            </ul>
           </div>
         </div>
 
         <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
           <span class="howto-step-badge howto-step-badge--indigo">2</span>
           <div class="text-xs leading-relaxed text-slate-700">
-            <div class="font-semibold text-slate-900">Resurrect SQL</div>
-            <p class="mt-0.5 text-slate-600">
-              Click <strong>Resurrect SQL</strong>. NecroSQL validates syntax in Live PostgreSQL 16, extracts deterministic AST &amp; <strong>Kiro EARS</strong> specs (Column 2), and synthesizes a zero-float <code class="font-mono text-slate-800">Decimal.js</code> + <code class="font-mono text-slate-800">Zod</code> service via <strong>Kiro Steering</strong> (Column 3).
-            </p>
+            <div class="font-semibold text-slate-900">Inspect Kiro Guardrails &amp; Code Diff</div>
+            <ul class="mt-1 space-y-1 text-slate-600 list-disc pl-4">
+              <li>
+                In Column 3, toggle <strong>Diff vs Naive</strong> to contrast what a naive LLM float rewrite would produce against what <strong>Kiro Steering</strong> enforces (<code class="font-mono text-slate-800">Decimal.ROUND_HALF_UP</code>).
+              </li>
+              <li>
+                Click any Kiro badge (<strong>Kiro EARS Spec</strong>, <strong>Kiro Steering: Zero-Float</strong>, or <strong>Kiro Hook: PBT Guardrail</strong>) to inspect live <code class="font-mono text-slate-800">.kiro/</code> repository files in-app.
+              </li>
+            </ul>
           </div>
         </div>
 
         <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-          <span class="howto-step-badge howto-step-badge--rose">3</span>
+          <span class="howto-step-badge howto-step-badge--emerald">3</span>
           <div class="text-xs leading-relaxed text-slate-700">
-            <div class="font-semibold text-slate-900">Expose Float Drift</div>
-            <p class="mt-0.5 text-slate-600">
-              In the <strong>Live Proof Lab</strong>, click <strong>1. Expose Bug: Naive Float PBT</strong> to watch <code class="font-mono text-slate-800">fast-check</code> isolate a real 1-cent IEEE-754 rounding drift against PostgreSQL 16.
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-          <span class="howto-step-badge howto-step-badge--emerald">4</span>
-          <div class="text-xs leading-relaxed text-slate-700">
-            <div class="font-semibold text-slate-900">Prove Zero Drift</div>
-            <p class="mt-0.5 text-slate-600">
-              Click <strong>2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)</strong> to verify 1,000/1,000 randomized edge cases match Live PostgreSQL 16 with <code class="font-mono font-semibold text-emerald-700">100.0000%</code> equivalence.
-            </p>
+            <div class="font-semibold text-slate-900">Prove Zero Rounding Drift (Live Proof Lab)</div>
+            <ul class="mt-1 space-y-1 text-slate-600 list-disc pl-4">
+              <li>
+                Click <strong>See It Break Live →</strong> (or <strong>⚡ Prove Zero Drift →</strong> after resurrection) on the bottom strip to launch the <strong>Verification Lab Modal</strong> (works standalone; switch benchmarks anytime from the modal header).
+              </li>
+              <li>
+                <strong>Differential PBT (1,000 Runs):</strong> Click <strong>1. Expose Bug</strong> to catch a real 1-cent IEEE-754 drift, then <strong>2. Prove Fix</strong> for <code class="font-mono font-semibold text-emerald-700">100.0000%</code> equivalence and export the audit report (<code class="font-mono text-slate-800">.md</code> / <code class="font-mono text-slate-800">.json</code>).
+              </li>
+              <li>
+                <strong>Interactive 3-Way Sandbox:</strong> Click <strong>⚡ Load 1-Cent Drift Preset</strong> or enter custom numbers to compare Live PostgreSQL 16, Naive JS Float, and NecroSQL <code class="font-mono text-slate-800">Decimal.js</code> side-by-side.
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -466,7 +738,7 @@
     aria-modal="true"
     aria-labelledby="kiro-modal-title"
     onclick="if (event.target === this) closeKiroArtifactModal()"
-    class="howto-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4"
+    class="howto-backdrop modal-top-layer fixed inset-0 hidden items-center justify-center p-4"
   >
     <div class="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
       <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-3.5">

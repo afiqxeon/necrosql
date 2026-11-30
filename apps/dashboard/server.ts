@@ -6,6 +6,7 @@ import { handleCompare } from "./routes/compare.js";
 import { handleKiroArtifact } from "./routes/kiroArtifact.js";
 import { handlePbtRun } from "./routes/pbt.js";
 import { handleResurrect } from "./routes/resurrect.js";
+import { handleSandboxCompare } from "./routes/sandboxCompare.js";
 import { handleWorkspace } from "./routes/workspace.js";
 
 const STATIC_ASSETS: Record<string, { file: string; contentType: string }> = {
@@ -61,6 +62,11 @@ const server = http.createServer(
 
     if (req.method === "POST" && url.pathname === "/api/compare") {
       handleCompare(req, res);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/sandbox/compare") {
+      handleSandboxCompare(req, res);
       return;
     }
 
