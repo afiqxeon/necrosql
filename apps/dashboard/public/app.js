@@ -39,13 +39,53 @@ function normalizeLabBenchmarkName(raw) {
   return null;
 }
 
+function syncLabBenchmarkDropdownUi(normalized) {
+  const labelEl = document.getElementById("lab-benchmark-label");
+  const menuEl = document.getElementById("lab-benchmark-menu");
+  if (labelEl) {
+    labelEl.textContent = BENCHMARK_LABELS[normalized] || "payroll_1998.sql";
+  }
+  if (menuEl) {
+    menuEl.querySelectorAll(".lab-benchmark-option").forEach((btn) => {
+      const isActive = btn.getAttribute("data-benchmark") === normalized;
+      btn.classList.toggle("lab-benchmark-option--active", isActive);
+      btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+  }
+}
+
+function closeLabBenchmarkDropdown() {
+  const triggerEl = document.getElementById("lab-benchmark-trigger");
+  const menuEl = document.getElementById("lab-benchmark-menu");
+  if (triggerEl) triggerEl.setAttribute("aria-expanded", "false");
+  if (menuEl) menuEl.classList.add("hidden");
+}
+
+function toggleLabBenchmarkDropdown(event) {
+  if (event) event.stopPropagation();
+  const triggerEl = document.getElementById("lab-benchmark-trigger");
+  const menuEl = document.getElementById("lab-benchmark-menu");
+  if (!triggerEl || !menuEl) return;
+  const isOpen = !menuEl.classList.contains("hidden");
+  if (isOpen) {
+    closeLabBenchmarkDropdown();
+  } else {
+    triggerEl.setAttribute("aria-expanded", "true");
+    menuEl.classList.remove("hidden");
+  }
+}
+
+function selectLabBenchmark(benchmarkName) {
+  closeLabBenchmarkDropdown();
+  setLabBenchmark(benchmarkName);
+}
+
 function setLabBenchmark(benchmarkName, options = {}) {
   const forceReset = Boolean(options && options.forceReset);
   const normalized = normalizeLabBenchmarkName(benchmarkName);
   if (!normalized) return;
 
-  const selectEl = document.getElementById("lab-benchmark-select");
-  if (selectEl) selectEl.value = normalized;
+  syncLabBenchmarkDropdownUi(normalized);
 
   if (normalized === currentLabBenchmark && !forceReset) {
     return;
@@ -80,6 +120,7 @@ function openVerificationLabModal() {
 }
 
 function closeVerificationLabModal() {
+  closeLabBenchmarkDropdown();
   const modal = document.getElementById("verification-lab-modal");
   if (modal) {
     modal.classList.add("hidden");
@@ -138,6 +179,10 @@ document.addEventListener("keydown", function (event) {
       return;
     }
     if (isModalOpen("verification-lab-modal")) {
+      if (isModalOpen("lab-benchmark-menu")) {
+        closeLabBenchmarkDropdown();
+        return;
+      }
       closeVerificationLabModal();
     }
   }
@@ -147,6 +192,10 @@ document.addEventListener("click", function (event) {
   const wrapper = document.getElementById("demo-sample-dropdown");
   if (wrapper && !wrapper.contains(event.target)) {
     closeDemoSampleDropdown();
+  }
+  const labWrapper = document.getElementById("lab-benchmark-dropdown");
+  if (labWrapper && !labWrapper.contains(event.target)) {
+    closeLabBenchmarkDropdown();
   }
 });
 
@@ -773,7 +822,6 @@ function resetProofLabLocked() {
   hidePbtOverlay();
   const btnNaive = document.getElementById("btn-naive");
   const btnResurrected = document.getElementById("btn-resurrected");
-  const selectEl = document.getElementById("lab-benchmark-select");
   const bannerEl = document.getElementById("pbt-banner");
   const statusEl = document.getElementById("pbt-status");
   const scoreEl = document.getElementById("pbt-score");
@@ -792,7 +840,8 @@ function resetProofLabLocked() {
     btnResurrected.classList.remove("pbt-next-step-highlight");
     btnResurrected.textContent = "2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)";
   }
-  if (selectEl) selectEl.value = "payroll_1998";
+  syncLabBenchmarkDropdownUi("payroll_1998");
+  closeLabBenchmarkDropdown();
   if (bannerEl) bannerEl.classList.remove("pbt-banner--drift");
   if (statusEl) {
     statusEl.textContent =

@@ -326,29 +326,54 @@
     <section id="verification-lab-card" class="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
       <!-- Single Unified Header -->
       <div class="lab-header-wrap">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
-          <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-800">Live Proof Lab — PostgreSQL 16 Verification</h2>
-          <label class="lab-benchmark-pill">
-            <span class="lab-benchmark-prefix">Benchmark:</span>
-            <select
-              id="lab-benchmark-select"
-              onchange="setLabBenchmark(this.value)"
-              class="lab-benchmark-select"
-              aria-label="Select benchmark procedure"
-            >
-              <option value="payroll_1998">payroll_1998.sql</option>
-              <option value="invoice_tax_1998">invoice_tax_1998.sql</option>
-              <option value="loan_interest_1998">loan_interest_1998.sql</option>
-            </select>
-          </label>
-          <button type="button" onclick="openKiroArtifactModal('hooks')" class="kiro-pill kiro-pill--hook kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Hook: PBT Guardrail</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
+        <div class="lab-modal-header-top pb-3">
+          <div class="lab-modal-header-left">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-800">Live Proof Lab — PostgreSQL 16 Verification</h2>
+            <div class="lab-modal-meta-cluster">
+              <div id="lab-benchmark-dropdown" class="lab-benchmark-dropdown">
+                <button
+                  type="button"
+                  id="lab-benchmark-trigger"
+                  class="lab-benchmark-pill"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  onclick="toggleLabBenchmarkDropdown(event)"
+                >
+                  <span class="lab-benchmark-prefix">Benchmark:</span>
+                  <span id="lab-benchmark-label" class="lab-benchmark-label">payroll_1998.sql</span>
+                  <svg class="lab-benchmark-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <ul id="lab-benchmark-menu" class="lab-benchmark-menu hidden" role="listbox" aria-label="Select benchmark procedure">
+                  <li role="presentation">
+                    <button type="button" role="option" data-benchmark="payroll_1998" aria-selected="true" onclick="selectLabBenchmark('payroll_1998')" class="lab-benchmark-option lab-benchmark-option--active">
+                      <span>payroll_1998.sql</span>
+                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                    </button>
+                  </li>
+                  <li role="presentation">
+                    <button type="button" role="option" data-benchmark="invoice_tax_1998" aria-selected="false" onclick="selectLabBenchmark('invoice_tax_1998')" class="lab-benchmark-option">
+                      <span>invoice_tax_1998.sql</span>
+                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                    </button>
+                  </li>
+                  <li role="presentation">
+                    <button type="button" role="option" data-benchmark="loan_interest_1998" aria-selected="false" onclick="selectLabBenchmark('loan_interest_1998')" class="lab-benchmark-option">
+                      <span>loan_interest_1998.sql</span>
+                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <button type="button" onclick="openKiroArtifactModal('hooks')" class="kiro-pill kiro-pill--hook kiro-pill--interactive" title="Click to inspect .kiro/ artifact"><span>Kiro Hook: PBT Guardrail</span><svg class="kiro-pill-info" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="currentColor"/><path d="M8 7.25V11.25" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round"/><circle cx="8" cy="4.75" r="1" fill="#ffffff"/></svg></button>
+            </div>
           </div>
           <button
             id="btn-lab-modal-close"
             type="button"
             onclick="closeVerificationLabModal()"
-            class="rounded-md px-2.5 py-1 text-base font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            class="lab-modal-close-btn"
             aria-label="Close Verification Lab modal"
           >
             ✕
