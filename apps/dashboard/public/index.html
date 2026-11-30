@@ -85,17 +85,26 @@
           </div>
 
           <div id="demo-samples-section" class="col-header-row2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-            <label for="demo-sample-select" class="shrink-0 text-[11px] font-semibold text-slate-600">
+            <span class="shrink-0 text-[11px] font-semibold text-slate-600">
               Demo Sample:
-            </label>
-            <select
-              id="demo-sample-select"
-              class="min-w-0 flex-1 truncate rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-800 focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="0">payroll_1998.sql (Live PG16 Oracle)</option>
-              <option value="1">invoice_tax_1998.sql (Live PG16 Oracle)</option>
-              <option value="2">loan_interest_1998.sql (Live PG16 Oracle)</option>
-            </select>
+            </span>
+            <div id="demo-sample-dropdown" class="custom-select-wrapper min-w-0 flex-1">
+              <input type="hidden" id="demo-sample-select" value="0" />
+              <button
+                type="button"
+                id="demo-sample-trigger"
+                class="custom-select-trigger"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                onclick="toggleDemoSampleDropdown(event)"
+              >
+                <span id="demo-sample-label" class="truncate font-mono text-[11px]">payroll_1998.sql (Live PG16 Oracle)</span>
+                <svg class="custom-select-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <ul id="demo-sample-menu" class="custom-select-menu hidden" role="listbox" aria-label="Demo Samples"></ul>
+            </div>
             <div class="flex shrink-0 items-center gap-1.5">
               <button
                 id="btn-preview-sample"

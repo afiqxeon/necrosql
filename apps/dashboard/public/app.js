@@ -28,6 +28,14 @@ document.addEventListener("keydown", function (event) {
     closeHowToModal();
     closeSampleModal();
     closeKiroArtifactModal();
+    closeDemoSampleDropdown();
+  }
+});
+
+document.addEventListener("click", function (event) {
+  const wrapper = document.getElementById("demo-sample-dropdown");
+  if (wrapper && !wrapper.contains(event.target)) {
+    closeDemoSampleDropdown();
   }
 });
 
@@ -85,29 +93,101 @@ function registerCorpus(filename, sql, analysis, tsFilename, tsCode) {
   corpusStore[filename] = { sql, analysis, tsFilename, tsCode };
 }
 
-function renderDemoSamples(samples) {
+function getDemoSampleDisplayText(sample) {
+  if (!sample) return "";
+  return sample.isOracleBacked ? sample.filename + " (Live PG16 Oracle)" : sample.filename;
+}
+
+function setSelectedDemoSample(idx) {
   const selectEl = document.getElementById("demo-sample-select");
-  if (!selectEl) return;
-  selectEl.innerHTML = "";
+  const labelEl = document.getElementById("demo-sample-label");
+  const menuEl = document.getElementById("demo-sample-menu");
+  const safeIdx = Number.isFinite(Number(idx)) ? Number(idx) : 0;
+  if (selectEl) selectEl.value = String(safeIdx);
+  if (labelEl && workspaceSamples[safeIdx]) {
+    labelEl.textContent = getDemoSampleDisplayText(workspaceSamples[safeIdx]);
+  }
+  if (menuEl) {
+    const items = menuEl.querySelectorAll(".custom-select-option");
+    items.forEach((btn, itemIdx) => {
+      const isSelected = itemIdx === safeIdx;
+      btn.classList.toggle("custom-select-option--selected", isSelected);
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+  }
+}
+
+function closeDemoSampleDropdown() {
+  const triggerEl = document.getElementById("demo-sample-trigger");
+  const menuEl = document.getElementById("demo-sample-menu");
+  if (triggerEl) triggerEl.setAttribute("aria-expanded", "false");
+  if (menuEl) menuEl.classList.add("hidden");
+}
+
+function toggleDemoSampleDropdown(event) {
+  if (event) event.stopPropagation();
+  const triggerEl = document.getElementById("demo-sample-trigger");
+  const menuEl = document.getElementById("demo-sample-menu");
+  if (!triggerEl || !menuEl || triggerEl.disabled) return;
+  const isOpen = !menuEl.classList.contains("hidden");
+  if (isOpen) {
+    closeDemoSampleDropdown();
+  } else {
+    triggerEl.setAttribute("aria-expanded", "true");
+    menuEl.classList.remove("hidden");
+  }
+}
+
+function renderDemoSamples(samples) {
+  const menuEl = document.getElementById("demo-sample-menu");
+  const selectEl = document.getElementById("demo-sample-select");
+  if (!menuEl) return;
+  const currentIdx = Number(selectEl?.value || 0);
+  menuEl.innerHTML = "";
   samples.forEach((sample, idx) => {
-    const option = document.createElement("option");
-    option.value = String(idx);
-    option.textContent = sample.isOracleBacked
-      ? sample.filename + " (Live PG16 Oracle)"
-      : sample.filename;
-    selectEl.appendChild(option);
+    const li = document.createElement("li");
+    li.setAttribute("role", "presentation");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "custom-select-option" + (idx === currentIdx ? " custom-select-option--selected" : "");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", idx === currentIdx ? "true" : "false");
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "truncate";
+    nameSpan.textContent = sample.filename;
+    btn.appendChild(nameSpan);
+
+    if (sample.isOracleBacked) {
+      const badge = document.createElement("span");
+      badge.className = "custom-select-badge";
+      badge.textContent = "Live PG16";
+      btn.appendChild(badge);
+    }
+
+    btn.onclick = () => {
+      setSelectedDemoSample(idx);
+      closeDemoSampleDropdown();
+    };
+
+    li.appendChild(btn);
+    menuEl.appendChild(li);
   });
+  setSelectedDemoSample(currentIdx);
 }
 
 function previewSelectedSample() {
   const selectEl = document.getElementById("demo-sample-select");
   if (!selectEl) return;
+  closeDemoSampleDropdown();
   openSampleModal(Number(selectEl.value || 0));
 }
 
 function applySelectedSample() {
   const selectEl = document.getElementById("demo-sample-select");
   if (!selectEl) return;
+  closeDemoSampleDropdown();
   const sample = workspaceSamples[Number(selectEl.value || 0)];
   applySampleToEditor(sample);
 }
@@ -116,7 +196,7 @@ function syncColumn1Controls() {
   const editor = document.getElementById("sql-editor");
   const btnClear = document.getElementById("btn-clear-sql");
   const btnResurrect = document.getElementById("btn-resurrect-sql");
-  const selectEl = document.getElementById("demo-sample-select");
+  const triggerEl = document.getElementById("demo-sample-trigger");
   const btnPreview = document.getElementById("btn-preview-sample");
   const btnApply = document.getElementById("btn-apply-sample");
   const inpUpload = document.getElementById("inp-sql-file");
@@ -125,7 +205,8 @@ function syncColumn1Controls() {
   const hasContent = Boolean(editor && editor.value.trim().length > 0);
   if (btnClear) btnClear.classList.toggle("hidden", !hasContent);
   if (btnResurrect) btnResurrect.classList.toggle("hidden", !hasContent);
-  if (selectEl) selectEl.disabled = hasContent;
+  if (triggerEl) triggerEl.disabled = hasContent;
+  if (hasContent) closeDemoSampleDropdown();
   if (btnPreview) btnPreview.disabled = hasContent;
   if (btnApply) btnApply.disabled = hasContent;
   if (inpUpload) inpUpload.disabled = hasContent;
@@ -135,11 +216,8 @@ function syncColumn1Controls() {
 function applySampleToEditor(sample) {
   if (!sample) return;
   activeSqlFilename = sample.filename;
-  const selectEl = document.getElementById("demo-sample-select");
-  if (selectEl) {
-    const idx = workspaceSamples.findIndex((s) => s.filename === sample.filename);
-    if (idx >= 0) selectEl.value = String(idx);
-  }
+  const idx = workspaceSamples.findIndex((s) => s.filename === sample.filename);
+  if (idx >= 0) setSelectedDemoSample(idx);
   const editor = document.getElementById("sql-editor");
   if (editor) {
     editor.value = sample.code;

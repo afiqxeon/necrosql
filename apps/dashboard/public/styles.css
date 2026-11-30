@@ -956,7 +956,7 @@ button[onclick^="applyPreset"]:hover {
 
 #btn-preview-sample:disabled,
 #btn-apply-sample:disabled,
-#demo-sample-select:disabled,
+#demo-sample-trigger:disabled,
 #lbl-upload-sql.input-source-disabled,
 #btn-copy-ts:disabled,
 #btn-download-ts:disabled {
@@ -972,9 +972,9 @@ button[onclick^="applyPreset"]:hover {
   background-color: #ecfdf5 !important;
 }
 
-/* Inputs & Select */
+/* Inputs & Custom Dropdown */
 #corpus-switcher,
-#demo-sample-select,
+#demo-sample-trigger,
 #inp-hours,
 #inp-rate {
   background-color: #ffffff !important;
@@ -983,11 +983,106 @@ button[onclick^="applyPreset"]:hover {
 }
 
 #corpus-switcher:focus,
-#demo-sample-select:focus,
+#demo-sample-trigger:focus,
+#demo-sample-trigger[aria-expanded="true"],
 #inp-hours:focus,
 #inp-rate:focus {
   border-color: #6366f1 !important;
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+  outline: none !important;
+}
+
+.custom-select-wrapper {
+  position: relative;
+}
+
+.custom-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  border-radius: 6px;
+  padding: 5px 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.custom-select-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #64748b;
+  transition: transform 160ms ease;
+}
+
+.custom-select-trigger[aria-expanded="true"] .custom-select-chevron {
+  transform: rotate(180deg);
+  color: #4f46e5;
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 45;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(360px, 85vw);
+  padding: 5px;
+  margin: 0;
+  list-style: none;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.custom-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #1e293b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.custom-select-option:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.custom-select-option--selected {
+  background-color: #eef2ff;
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.custom-select-option--selected:hover {
+  background-color: #e0e7ff;
+  color: #3730a3;
+}
+
+.custom-select-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
 }
 
 /* Step 4: Telemetry Banner & Sandbox Sub-panels */
