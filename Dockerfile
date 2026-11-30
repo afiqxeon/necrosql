@@ -2,7 +2,7 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package.json tsconfig.json ./
+COPY package.json tsconfig.base.json tsconfig.json ./
 COPY packages/ast-extractor/package.json packages/ast-extractor/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/pbt-verifier/package.json packages/pbt-verifier/
