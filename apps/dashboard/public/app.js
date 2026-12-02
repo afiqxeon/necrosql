@@ -29,7 +29,9 @@ function isModalOpen(id) {
 }
 
 let currentLabBenchmark = null;
+let lastResurrectedBenchmark = null;
 let pbtRequestId = 0;
+const pbtStateByBenchmark = {};
 
 function normalizeLabBenchmarkName(raw) {
   const str = String(raw || "").trim().toLowerCase();
@@ -37,6 +39,93 @@ function normalizeLabBenchmarkName(raw) {
   if (str.includes("loan_interest_1998") || str.includes("sp_calc_loan_interest_1998")) return "loan_interest_1998";
   if (str.includes("payroll_1998") || str.includes("sp_calc_payroll_1998")) return "payroll_1998";
   return null;
+}
+
+function getBenchmarkStateKey(raw) {
+  const id = normalizeLabBenchmarkName(raw);
+  return id ? BENCHMARK_LABELS[id] : null;
+}
+
+function getOrInitBenchmarkPbtState(raw) {
+  const key = getBenchmarkStateKey(raw);
+  if (!key) return null;
+  if (!pbtStateByBenchmark[key]) {
+    pbtStateByBenchmark[key] = {
+      stage: "ready",
+      driftData: null,
+      verifiedData: null,
+      auditPayload: null,
+    };
+  }
+  return pbtStateByBenchmark[key];
+}
+
+function getOtherBenchmarkStates(currentKey) {
+  let hasAnyOtherRun = false;
+  const verifiedNames = [];
+  Object.entries(pbtStateByBenchmark).forEach(([key, state]) => {
+    if (key === currentKey || !state) return;
+    if (state.stage === "drift" || state.stage === "verified") {
+      hasAnyOtherRun = true;
+    }
+    if (state.stage === "verified") {
+      verifiedNames.push(key);
+    }
+  });
+  return { hasAnyOtherRun, verifiedNames };
+}
+
+function syncLabPbtIndicators() {
+  const tabInd = document.getElementById("lab-tab-pbt-indicator");
+  const currentKey = getBenchmarkStateKey(currentLabBenchmark || activePbtBenchmark);
+  const currentState = currentKey ? pbtStateByBenchmark[currentKey] : null;
+  const stage = currentState?.stage || "ready";
+  const other = getOtherBenchmarkStates(currentKey);
+
+  if (tabInd) {
+    tabInd.className = "lab-tab-indicator";
+    if (!currentKey) {
+      tabInd.classList.add("hidden");
+      tabInd.textContent = "";
+      tabInd.removeAttribute("title");
+    } else if (stage === "verified") {
+      tabInd.classList.add("lab-tab-indicator--verified");
+      tabInd.textContent = "✓";
+      tabInd.title = "Verified 100.0000%";
+    } else if (stage === "drift") {
+      tabInd.classList.add("lab-tab-indicator--drift");
+      tabInd.textContent = "";
+      tabInd.title = "Drift detected — run Prove Fix";
+    } else if (other.hasAnyOtherRun) {
+      tabInd.classList.add("lab-tab-indicator--untested");
+      tabInd.textContent = "";
+      tabInd.title = "Benchmark switched — click to run Expose Bug";
+    } else {
+      tabInd.classList.add("hidden");
+      tabInd.textContent = "";
+      tabInd.removeAttribute("title");
+    }
+  }
+
+  const menuEl = document.getElementById("lab-benchmark-menu");
+  if (menuEl) {
+    menuEl.querySelectorAll("[data-benchmark-status]").forEach((el) => {
+      const bmId = el.getAttribute("data-benchmark-status");
+      const key = getBenchmarkStateKey(bmId);
+      const st = key ? pbtStateByBenchmark[key] : null;
+      el.className = "lab-benchmark-status";
+      if (st?.stage === "verified") {
+        el.textContent = "Verified";
+        el.classList.add("lab-benchmark-status--verified");
+      } else if (st?.stage === "drift") {
+        el.textContent = "Drift";
+        el.classList.add("lab-benchmark-status--drift");
+      } else {
+        el.textContent = "";
+        el.classList.add("hidden");
+      }
+    });
+  }
 }
 
 function syncLabBenchmarkDropdownUi(normalized) {
@@ -52,6 +141,7 @@ function syncLabBenchmarkDropdownUi(normalized) {
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
     });
   }
+  syncLabPbtIndicators();
 }
 
 function closeLabBenchmarkDropdown() {
@@ -84,8 +174,18 @@ function setLabBenchmark(benchmarkName, options = {}) {
   const forceReset = Boolean(options && options.forceReset);
   const normalized = normalizeLabBenchmarkName(benchmarkName);
   if (!normalized) return;
+  const key = BENCHMARK_LABELS[normalized];
 
   syncLabBenchmarkDropdownUi(normalized);
+
+  if (forceReset && key) {
+    pbtStateByBenchmark[key] = {
+      stage: "ready",
+      driftData: null,
+      verifiedData: null,
+      auditPayload: null,
+    };
+  }
 
   if (normalized === currentLabBenchmark && !forceReset) {
     return;
@@ -94,7 +194,7 @@ function setLabBenchmark(benchmarkName, options = {}) {
   pbtRequestId += 1;
   currentLabBenchmark = normalized;
   activePbtBenchmark = normalized;
-  resetProofLabReplay();
+  renderLabPbtState(normalized);
   if (typeof updateSandboxForBenchmark === "function") {
     updateSandboxForBenchmark(normalized);
   }
@@ -102,14 +202,12 @@ function setLabBenchmark(benchmarkName, options = {}) {
 }
 
 function openVerificationLabModal() {
-  if (!lastResurrectedSql) {
+  if (lastResurrectedBenchmark) {
+    setLabBenchmark(lastResurrectedBenchmark);
+  } else {
     const idx = Number(document.getElementById("demo-sample-select")?.value || 0);
     const sample = workspaceSamples[idx] || workspaceSamples[0];
-    setLabBenchmark(sample ? sample.filename : "payroll_1998");
-  } else if (lastResurrectionState?.activeBenchmark) {
-    setLabBenchmark(lastResurrectionState.activeBenchmark);
-  } else if (!currentLabBenchmark) {
-    setLabBenchmark("payroll_1998");
+    setLabBenchmark(sample ? sample.filename : "payroll_1998.sql");
   }
   const modal = document.getElementById("verification-lab-modal");
   if (modal) {
@@ -139,7 +237,8 @@ function syncTeaserStrip() {
   if (!strip || !pill || !caption || !cta) return;
 
   const isResurrected = Boolean(lastResurrectedSql !== null && lastResurrectionState);
-  const isVerified = Boolean(lastResurrectedPassReport && lastResurrectedPassReport.status === "PASSED");
+  const resurrectedState = lastResurrectedBenchmark ? pbtStateByBenchmark[lastResurrectedBenchmark] : null;
+  const isVerified = Boolean(isResurrected && resurrectedState && resurrectedState.stage === "verified");
 
   strip.classList.toggle("lab-teaser-strip--ready", isResurrected || isVerified);
   pill.classList.toggle("lab-teaser-pill--ready", isResurrected || isVerified);
@@ -159,7 +258,7 @@ function syncTeaserStrip() {
       "Unit tests pass. Production silently leaks 1 cent. Watch native JS floats break live against PostgreSQL 16.";
     cta.classList.remove("lab-teaser-cta--ready");
     cta.classList.add("lab-teaser-cta--idle");
-    cta.textContent = isVerified ? "Review Proof & Export Report →" : "See It Break Live →";
+    cta.textContent = "See It Break Live →";
   }
 }
 
@@ -815,6 +914,7 @@ function hidePbtOverlay() {
 function resetProofLabLocked() {
   pbtRequestId += 1;
   currentLabBenchmark = null;
+  lastResurrectedBenchmark = null;
   activePbtBenchmark = null;
   lastResurrectionState = null;
   lastNaiveDriftReport = null;
@@ -842,11 +942,21 @@ function resetProofLabLocked() {
   }
   syncLabBenchmarkDropdownUi("payroll_1998");
   closeLabBenchmarkDropdown();
-  if (bannerEl) bannerEl.classList.remove("pbt-banner--drift");
+  if (bannerEl) bannerEl.classList.remove("pbt-banner--drift", "pbt-banner--switched");
   if (statusEl) {
     statusEl.textContent =
       "Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.";
     statusEl.className = "text-base font-bold text-slate-800 mt-1";
+  }
+  const substatusEl = document.getElementById("pbt-substatus");
+  const preservedEl = document.getElementById("pbt-preserved-note");
+  if (substatusEl) {
+    substatusEl.textContent = "";
+    substatusEl.classList.add("hidden");
+  }
+  if (preservedEl) {
+    preservedEl.textContent = "";
+    preservedEl.classList.add("hidden");
   }
   if (scoreEl) {
     scoreEl.textContent = "—";
@@ -855,14 +965,11 @@ function resetProofLabLocked() {
   if (driftStripEl) driftStripEl.classList.add("hidden");
   if (rawDetailsEl) rawDetailsEl.removeAttribute("open");
   if (detailEl) detailEl.textContent = "";
+  syncLabPbtIndicators();
   syncTeaserStrip();
 }
 
-function resetProofLabReplay() {
-  if (!activePbtBenchmark) {
-    resetProofLabLocked();
-    return;
-  }
+function renderReadyPbtState() {
   lastNaiveDriftReport = null;
   lastResurrectedPassReport = null;
   hidePbtOverlay();
@@ -870,6 +977,8 @@ function resetProofLabReplay() {
   const btnResurrected = document.getElementById("btn-resurrected");
   const bannerEl = document.getElementById("pbt-banner");
   const statusEl = document.getElementById("pbt-status");
+  const substatusEl = document.getElementById("pbt-substatus");
+  const preservedEl = document.getElementById("pbt-preserved-note");
   const scoreEl = document.getElementById("pbt-score");
   const driftStripEl = document.getElementById("pbt-drift-strip");
   const detailEl = document.getElementById("pbt-detail");
@@ -886,12 +995,50 @@ function resetProofLabReplay() {
     btnResurrected.classList.remove("pbt-next-step-highlight");
     btnResurrected.textContent = "2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)";
   }
-  if (bannerEl) bannerEl.classList.remove("pbt-banner--drift");
-  if (statusEl) {
-    statusEl.textContent =
-      "Ready. Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
-    statusEl.className = "text-base font-bold text-slate-800 mt-1";
+
+  const currentKey = getBenchmarkStateKey(currentLabBenchmark || activePbtBenchmark) || "payroll_1998.sql";
+  const other = getOtherBenchmarkStates(currentKey);
+
+  if (other.hasAnyOtherRun) {
+    if (bannerEl) {
+      bannerEl.classList.remove("pbt-banner--drift");
+      bannerEl.classList.add("pbt-banner--switched");
+    }
+    if (statusEl) {
+      statusEl.textContent = "Benchmark switched to " + currentKey + " — no PBT run yet.";
+      statusEl.className = "text-base font-bold text-slate-800 mt-1";
+    }
+    if (substatusEl) {
+      substatusEl.textContent = "Click 1. Expose Bug above to verify " + currentKey + ".";
+      substatusEl.classList.remove("hidden");
+    }
+    if (preservedEl) {
+      if (other.verifiedNames.length > 0) {
+        preservedEl.textContent =
+          "Your verified proof for " + other.verifiedNames.join(", ") + " is safely preserved.";
+        preservedEl.classList.remove("hidden");
+      } else {
+        preservedEl.textContent = "";
+        preservedEl.classList.add("hidden");
+      }
+    }
+  } else {
+    if (bannerEl) bannerEl.classList.remove("pbt-banner--drift", "pbt-banner--switched");
+    if (statusEl) {
+      statusEl.textContent = "Ready for " + currentKey + ".";
+      statusEl.className = "text-base font-bold text-slate-800 mt-1";
+    }
+    if (substatusEl) {
+      substatusEl.textContent =
+        "Click 1. Expose Bug above to fire randomized edge-case inputs against PostgreSQL 16.";
+      substatusEl.classList.remove("hidden");
+    }
+    if (preservedEl) {
+      preservedEl.textContent = "";
+      preservedEl.classList.add("hidden");
+    }
   }
+
   if (scoreEl) {
     scoreEl.textContent = "—";
     scoreEl.className = "text-2xl font-mono font-bold pbt-score--neutral";
@@ -899,6 +1046,147 @@ function resetProofLabReplay() {
   if (driftStripEl) driftStripEl.classList.add("hidden");
   if (rawDetailsEl) rawDetailsEl.removeAttribute("open");
   if (detailEl) detailEl.textContent = "";
+  syncLabPbtIndicators();
+}
+
+function renderDriftPbtState(data) {
+  lastNaiveDriftReport = data;
+  lastResurrectedPassReport = null;
+  hidePbtOverlay();
+  const btnNaive = document.getElementById("btn-naive");
+  const btnResurrected = document.getElementById("btn-resurrected");
+  const bannerEl = document.getElementById("pbt-banner");
+  const statusEl = document.getElementById("pbt-status");
+  const substatusEl = document.getElementById("pbt-substatus");
+  const preservedEl = document.getElementById("pbt-preserved-note");
+  const scoreEl = document.getElementById("pbt-score");
+  const driftStripEl = document.getElementById("pbt-drift-strip");
+  const detailEl = document.getElementById("pbt-detail");
+  const rawDetailsEl = document.getElementById("pbt-raw-json-details");
+
+  if (bannerEl) {
+    bannerEl.classList.remove("pbt-banner--switched");
+    bannerEl.classList.add("pbt-banner--drift");
+  }
+  if (substatusEl) {
+    substatusEl.textContent = "";
+    substatusEl.classList.add("hidden");
+  }
+  if (preservedEl) {
+    preservedEl.textContent = "";
+    preservedEl.classList.add("hidden");
+  }
+  if (statusEl) {
+    statusEl.textContent =
+      "DRIFT CAUGHT at run #" + data.executedRuns + "! fast-check isolated a shrunk counterexample (" + data.durationMs + "ms).";
+    statusEl.className = "text-base font-bold pbt-status--drift mt-1";
+  }
+  if (scoreEl) {
+    scoreEl.textContent = "DRIFT";
+    scoreEl.className = "text-2xl font-mono font-bold pbt-score--drift";
+  }
+  renderDriftStripGrid(data.counterexample);
+  if (detailEl) detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
+  if (rawDetailsEl) rawDetailsEl.removeAttribute("open");
+  if (driftStripEl) driftStripEl.classList.remove("hidden");
+
+  if (btnNaive) {
+    btnNaive.disabled = true;
+    btnNaive.classList.add("hidden");
+    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+  }
+  if (btnResurrected) {
+    btnResurrected.classList.remove("hidden");
+    btnResurrected.disabled = false;
+    btnResurrected.classList.add("pbt-next-step-highlight");
+    btnResurrected.textContent = "2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)";
+  }
+  syncLabPbtIndicators();
+}
+
+function renderVerifiedPbtState(data, driftData) {
+  lastNaiveDriftReport = driftData || null;
+  lastResurrectedPassReport = data;
+  const execEl = document.getElementById("pbt-exec-banner");
+  const bannerEl = document.getElementById("pbt-banner");
+  const verifiedEl = document.getElementById("pbt-verified-banner");
+  const verifiedTextEl = document.getElementById("pbt-verified-text");
+  const verifiedScoreEl = document.getElementById("pbt-verified-score");
+  const accordionEl = document.getElementById("pbt-drift-accordion");
+  const accordionBodyEl = document.getElementById("pbt-drift-accordion-body");
+  const btnNaive = document.getElementById("btn-naive");
+  const btnResurrected = document.getElementById("btn-resurrected");
+
+  if (execEl) execEl.classList.add("hidden");
+  if (bannerEl) {
+    bannerEl.classList.remove("pbt-banner--switched");
+    bannerEl.classList.add("hidden");
+  }
+  if (btnNaive) {
+    btnNaive.disabled = true;
+    btnNaive.classList.add("hidden");
+    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
+  }
+  if (btnResurrected) {
+    btnResurrected.disabled = true;
+    btnResurrected.classList.add("hidden");
+    btnResurrected.classList.remove("pbt-next-step-highlight");
+    btnResurrected.textContent = "2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)";
+  }
+  if (verifiedEl) {
+    verifiedEl.classList.remove("hidden", "pbt-banner-reveal");
+    void verifiedEl.offsetWidth;
+    verifiedEl.classList.add("pbt-banner-reveal");
+  }
+  if (verifiedTextEl) {
+    verifiedTextEl.textContent =
+      data.executedRuns + "/" + data.scheduledRuns + " randomized runs matched Live PostgreSQL 16 (" + data.durationMs + "ms).";
+  }
+  if (verifiedScoreEl) verifiedScoreEl.textContent = data.equivalenceScore;
+  if (accordionEl && accordionBodyEl && driftData?.counterexample) {
+    accordionBodyEl.innerHTML = formatDriftCounterexampleHtml(driftData.counterexample);
+    accordionEl.classList.remove("hidden");
+    accordionEl.removeAttribute("open");
+  } else if (accordionEl) {
+    accordionEl.classList.add("hidden");
+    accordionEl.removeAttribute("open");
+  }
+  syncLabPbtIndicators();
+}
+
+function renderLabPbtState(benchmarkId) {
+  const key = getBenchmarkStateKey(benchmarkId);
+  const state = key ? pbtStateByBenchmark[key] : null;
+  if (!state || state.stage === "ready") {
+    renderReadyPbtState();
+    return;
+  }
+  if (state.stage === "verified" && state.verifiedData) {
+    renderVerifiedPbtState(state.verifiedData, state.driftData);
+    return;
+  }
+  if (state.stage === "drift" && state.driftData) {
+    renderDriftPbtState(state.driftData);
+    return;
+  }
+  renderReadyPbtState();
+}
+
+function resetProofLabReplay() {
+  if (!activePbtBenchmark) {
+    resetProofLabLocked();
+    return;
+  }
+  const key = getBenchmarkStateKey(activePbtBenchmark);
+  if (key) {
+    pbtStateByBenchmark[key] = {
+      stage: "ready",
+      driftData: null,
+      verifiedData: null,
+      auditPayload: null,
+    };
+  }
+  renderReadyPbtState();
   syncTeaserStrip();
 }
 
@@ -910,41 +1198,17 @@ function updateProofLabForSql(sql, apiBenchmarkId) {
     apiBenchmarkId && BENCHMARK_LABELS[apiBenchmarkId]
       ? { id: apiBenchmarkId, label: BENCHMARK_LABELS[apiBenchmarkId] }
       : detectBenchmarkFromSql(sql || "");
-  const btnNaive = document.getElementById("btn-naive");
-  const btnResurrected = document.getElementById("btn-resurrected");
-  const badgeEl = document.getElementById("pbt-benchmark-badge");
-  const bannerEl = document.getElementById("pbt-banner");
-  const statusEl = document.getElementById("pbt-status");
-  const scoreEl = document.getElementById("pbt-score");
-  const driftStripEl = document.getElementById("pbt-drift-strip");
-  const detailEl = document.getElementById("pbt-detail");
-  const rawDetailsEl = document.getElementById("pbt-raw-json-details");
-
-  if (btnNaive) {
-    btnNaive.classList.remove("hidden");
-    btnNaive.textContent = "1. Expose Bug: Naive Float PBT";
-  }
-  if (btnResurrected) {
-    btnResurrected.disabled = true;
-    btnResurrected.classList.add("hidden");
-    btnResurrected.classList.remove("pbt-next-step-highlight");
-    btnResurrected.textContent = "2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)";
-  }
-  if (bannerEl) bannerEl.classList.remove("pbt-banner--drift");
-  if (driftStripEl) driftStripEl.classList.add("hidden");
-  if (rawDetailsEl) rawDetailsEl.removeAttribute("open");
-  if (detailEl) detailEl.textContent = "";
-  if (scoreEl) {
-    scoreEl.textContent = "—";
-    scoreEl.className = "text-2xl font-mono font-bold pbt-score--neutral";
-  }
 
   if (match) {
+    lastResurrectedBenchmark = BENCHMARK_LABELS[match.id];
     setLabBenchmark(match.id, { forceReset: true });
   } else {
     pbtRequestId += 1;
     currentLabBenchmark = null;
+    lastResurrectedBenchmark = null;
     activePbtBenchmark = null;
+    const btnNaive = document.getElementById("btn-naive");
+    const statusEl = document.getElementById("pbt-status");
     if (btnNaive) btnNaive.disabled = true;
     if (statusEl) {
       statusEl.textContent =
@@ -1119,45 +1383,25 @@ async function runPbt(mode) {
 
     if (execEl) execEl.classList.add('hidden');
     if (data.status === 'PASSED') {
-      lastResurrectedPassReport = data;
-      if (btnResurrected) {
-        btnResurrected.classList.add('hidden');
-        btnResurrected.textContent = '2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)';
+      const state = getOrInitBenchmarkPbtState(activePbtBenchmark);
+      const driftData = state ? state.driftData : lastNaiveDriftReport;
+      const auditPayload = buildAuditReportData(activePbtBenchmark, data, driftData);
+      if (state) {
+        state.stage = 'verified';
+        state.verifiedData = data;
+        state.auditPayload = auditPayload;
       }
-      if (bannerEl) bannerEl.classList.add('hidden');
-      if (verifiedEl) {
-        verifiedEl.classList.remove('hidden', 'pbt-banner-reveal');
-        void verifiedEl.offsetWidth;
-        verifiedEl.classList.add('pbt-banner-reveal');
-      }
-      if (verifiedTextEl) {
-        verifiedTextEl.textContent =
-          data.executedRuns + '/' + data.scheduledRuns + ' randomized runs matched Live PostgreSQL 16 (' + data.durationMs + 'ms).';
-      }
-      if (verifiedScoreEl) verifiedScoreEl.textContent = data.equivalenceScore;
-      if (accordionEl && accordionBodyEl && lastNaiveDriftReport?.counterexample) {
-        accordionBodyEl.innerHTML = formatDriftCounterexampleHtml(lastNaiveDriftReport.counterexample);
-        accordionEl.classList.remove('hidden');
-        accordionEl.removeAttribute('open');
-      }
+      renderVerifiedPbtState(data, driftData);
       syncTeaserStrip();
     } else {
-      hidePbtOverlay();
-      if (btnResurrected) {
-        btnResurrected.disabled = false;
-        btnResurrected.textContent = '2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)';
+      const state = getOrInitBenchmarkPbtState(activePbtBenchmark);
+      if (state) {
+        state.stage = 'drift';
+        state.driftData = data;
+        state.verifiedData = null;
+        state.auditPayload = null;
       }
-      if (bannerEl) {
-        bannerEl.classList.add('pbt-banner--drift', 'pbt-banner-reveal');
-      }
-      statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
-      statusEl.className = 'text-base font-bold pbt-status--drift mt-1';
-      scoreEl.textContent = 'DRIFT';
-      scoreEl.className = 'text-2xl font-mono font-bold pbt-score--drift';
-      renderDriftStripGrid(data.counterexample);
-      if (detailEl) detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
-      if (rawDetailsEl) rawDetailsEl.removeAttribute('open');
-      if (driftStripEl) driftStripEl.classList.remove('hidden');
+      renderDriftPbtState(data);
     }
     return;
   }
@@ -1196,43 +1440,38 @@ async function runPbt(mode) {
     scoreEl.textContent = data.equivalenceScore;
     scoreEl.className = 'text-2xl font-mono font-bold text-emerald-600';
   } else {
-    lastNaiveDriftReport = data;
-    if (bannerEl) bannerEl.classList.add('pbt-banner--drift');
-    statusEl.textContent = 'DRIFT CAUGHT at run #' + data.executedRuns + '! fast-check isolated a shrunk counterexample (' + data.durationMs + 'ms).';
-    statusEl.className = 'text-base font-bold pbt-status--drift mt-1';
-    scoreEl.textContent = 'DRIFT';
-    scoreEl.className = 'text-2xl font-mono font-bold pbt-score--drift';
-    renderDriftStripGrid(data.counterexample);
-    if (detailEl) detailEl.innerHTML = formatDriftCounterexampleHtml(data.counterexample);
-    if (rawDetailsEl) rawDetailsEl.removeAttribute('open');
-    if (driftStripEl) driftStripEl.classList.remove('hidden');
-
-    if (btnNaive) {
-      btnNaive.disabled = true;
-      btnNaive.classList.add('hidden');
-      btnNaive.textContent = '1. Expose Bug: Naive Float PBT';
+    const state = getOrInitBenchmarkPbtState(activePbtBenchmark);
+    if (state) {
+      state.stage = 'drift';
+      state.driftData = data;
+      state.verifiedData = null;
+      state.auditPayload = null;
     }
-    if (btnResurrected) {
-      btnResurrected.classList.remove('hidden');
-      btnResurrected.disabled = false;
-      btnResurrected.classList.add('pbt-next-step-highlight');
-    }
+    renderDriftPbtState(data);
   }
 }
 
-function buildAuditReportData() {
-  const analysis = lastResurrectionState?.analysis || null;
-  const benchmarkId = activePbtBenchmark || lastResurrectionState?.activeBenchmark || "custom";
-  const procedureName = lastResurrectionState?.filename || activeSqlFilename || benchmarkId;
+function buildAuditReportData(benchmarkOverride, pbtOverride, driftOverride) {
+  const benchmarkId = normalizeLabBenchmarkName(benchmarkOverride || currentLabBenchmark || activePbtBenchmark) || "custom";
+  const key = getBenchmarkStateKey(benchmarkId);
+  const state = key ? pbtStateByBenchmark[key] : null;
+  if (!pbtOverride && state?.auditPayload) {
+    return state.auditPayload;
+  }
+
+  const matchesResurrected = Boolean(lastResurrectionState && lastResurrectionState.activeBenchmark === benchmarkId);
+  const analysis = matchesResurrected ? lastResurrectionState.analysis : null;
+  const procedureName = (matchesResurrected ? lastResurrectionState.filename : null) || BENCHMARK_LABELS[benchmarkId] || activeSqlFilename || benchmarkId;
   const benchmarkLabel = BENCHMARK_LABELS[benchmarkId] || procedureName;
-  const pbt = lastResurrectedPassReport || {};
+  const pbt = pbtOverride || state?.verifiedData || lastResurrectedPassReport || {};
+  const drift = driftOverride || state?.driftData || lastNaiveDriftReport || null;
 
   return {
     generatedAt: new Date().toISOString(),
     benchmarkId,
     benchmarkLabel,
     procedureName,
-    resurrectedService: lastResurrectionState?.tsFilename || null,
+    resurrectedService: matchesResurrected ? lastResurrectionState.tsFilename : null,
     targetOracle: "Live PostgreSQL 16",
     astAndKiroEarsSummary: {
       cfgBranchesCount: analysis?.branches?.length || 0,
@@ -1252,11 +1491,11 @@ function buildAuditReportData() {
       equivalenceScore: pbt.equivalenceScore || "100.0000%",
       durationMs: typeof pbt.durationMs === "number" ? pbt.durationMs : null,
     },
-    exposedNaiveFloatDrift: lastNaiveDriftReport
+    exposedNaiveFloatDrift: drift
       ? {
-          caughtAtRun: lastNaiveDriftReport.executedRuns,
-          durationMs: lastNaiveDriftReport.durationMs,
-          counterexample: lastNaiveDriftReport.counterexample || null,
+          caughtAtRun: drift.executedRuns,
+          durationMs: drift.durationMs,
+          counterexample: drift.counterexample || null,
         }
       : null,
   };

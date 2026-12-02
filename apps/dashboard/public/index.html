@@ -348,20 +348,29 @@
                 <ul id="lab-benchmark-menu" class="lab-benchmark-menu hidden" role="listbox" aria-label="Select benchmark procedure">
                   <li role="presentation">
                     <button type="button" role="option" data-benchmark="payroll_1998" aria-selected="true" onclick="selectLabBenchmark('payroll_1998')" class="lab-benchmark-option lab-benchmark-option--active">
-                      <span>payroll_1998.sql</span>
-                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                      <span class="lab-benchmark-option-left">
+                        <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                        <span>payroll_1998.sql</span>
+                      </span>
+                      <span class="lab-benchmark-status hidden" data-benchmark-status="payroll_1998"></span>
                     </button>
                   </li>
                   <li role="presentation">
                     <button type="button" role="option" data-benchmark="invoice_tax_1998" aria-selected="false" onclick="selectLabBenchmark('invoice_tax_1998')" class="lab-benchmark-option">
-                      <span>invoice_tax_1998.sql</span>
-                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                      <span class="lab-benchmark-option-left">
+                        <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                        <span>invoice_tax_1998.sql</span>
+                      </span>
+                      <span class="lab-benchmark-status hidden" data-benchmark-status="invoice_tax_1998"></span>
                     </button>
                   </li>
                   <li role="presentation">
                     <button type="button" role="option" data-benchmark="loan_interest_1998" aria-selected="false" onclick="selectLabBenchmark('loan_interest_1998')" class="lab-benchmark-option">
-                      <span>loan_interest_1998.sql</span>
-                      <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                      <span class="lab-benchmark-option-left">
+                        <span class="lab-benchmark-check" aria-hidden="true">✓</span>
+                        <span>loan_interest_1998.sql</span>
+                      </span>
+                      <span class="lab-benchmark-status hidden" data-benchmark-status="loan_interest_1998"></span>
                     </button>
                   </li>
                 </ul>
@@ -394,6 +403,7 @@
               <path d="M5.75 8L7.25 9.5L10.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <span>Differential PBT (1,000 Runs)</span>
+            <span id="lab-tab-pbt-indicator" class="lab-tab-indicator hidden" aria-hidden="true"></span>
           </button>
           <button
             type="button"
@@ -436,6 +446,8 @@
             <div>
               <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Differential PBT Oracle Telemetry</h3>
               <p id="pbt-status" class="text-base font-bold text-slate-800 mt-1">Locked — Resurrect a legacy SQL procedure in Steps 1–3 above to unlock Live PostgreSQL 16 Differential PBT.</p>
+              <p id="pbt-substatus" class="hidden text-xs text-slate-500 mt-1"></p>
+              <p id="pbt-preserved-note" class="hidden text-[11px] text-slate-500 mt-1.5"></p>
             </div>
             <div class="text-right shrink-0">
               <div class="text-xs text-slate-500">Equivalence Score</div>

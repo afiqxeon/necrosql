@@ -2345,7 +2345,7 @@ main > section.rounded-xl span.text-slate-400 {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: 220px;
+  min-width: 245px;
   z-index: 30;
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -2354,6 +2354,78 @@ main > section.rounded-xl span.text-slate-400 {
   padding: 4px;
   margin: 0;
   list-style: none;
+}
+
+.lab-benchmark-option-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lab-benchmark-status {
+  flex-shrink: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.lab-benchmark-status--verified {
+  color: #047857;
+}
+
+.lab-benchmark-status--drift {
+  color: #be123c;
+}
+
+#pbt-banner.pbt-banner--switched {
+  background-color: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  border-left: 3px solid #f59e0b !important;
+}
+
+#pbt-banner.pbt-banner--switched #pbt-status {
+  color: #92400e !important;
+}
+
+#pbt-banner.pbt-banner--switched #pbt-substatus {
+  color: #b45309 !important;
+}
+
+#pbt-banner.pbt-banner--switched #pbt-preserved-note {
+  color: #78350f !important;
+}
+
+.lab-tab-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lab-tab-indicator--verified {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.lab-tab-indicator--drift {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #e11d48;
+}
+
+.lab-tab-indicator--untested {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #f59e0b;
 }
 
 .lab-benchmark-option {
