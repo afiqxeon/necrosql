@@ -10,7 +10,7 @@ One wrong rounding mode and payroll leaks thousands of dollars. One missed `NULL
 
 So 2,000-line legacy SQL procedures sit untouched in production for decades—slow, untestable, and impossible to scale.
 
-Everyone says, *"Just paste the SQL into an LLM and ask for TypeScript."*
+Everyone says, _"Just paste the SQL into an LLM and ask for TypeScript."_
 
 **Here is the catch nobody talks about:**
 
@@ -33,12 +33,15 @@ Zero guesswork. Zero silent rounding drift.
 Open **[https://necro.dosan.my.id](https://necro.dosan.my.id)** and test both workflows in under 60 seconds:
 
 ### 1. 3-Column Resurrection Studio
+
 - **Column 1 — Corpse Code (PL/pgSQL):** Pick one of the 3 built-in 1998 benchmarks and click **`Apply ↓`**, or paste / **`Upload .sql`** your own stored procedure, then click **`Resurrect SQL`**.
 - **Column 2 — AST & EARS Spec:** Inspect live PostgreSQL 16 syntax validation, CFG branch counts, `ROUND` operation tracking, and synthesized **Kiro EARS** requirements.
 - **Column 3 — Resurrected TS:** Copy or download the generated `Decimal.js` + `Zod` TypeScript service. Toggle **`Diff vs Naive`** to compare a broken naive float rewrite against Kiro-enforced `Decimal.ROUND_HALF_UP`, or click any **Kiro badge** to inspect the actual `.kiro/` files directly in-app.
 
 ### 2. Standalone Verification Lab Modal (2 Tabs)
+
 Launch anytime—before or after resurrection—via **`See It Break Live →`** / **`⚡ Prove Zero Drift →`**, and switch between all 3 live PostgreSQL 16 benchmarks directly from the modal header:
+
 - **Tab 1 — Differential PBT (`1,000 Runs`):**
   1. Click **`1. Expose Bug: Naive Float PBT`** to watch standard JS `number` + `Math.round` fail against PostgreSQL 16 and isolate a shrunk 1-cent IEEE-754 drift counterexample.
   2. Click **`2. Prove Fix: Resurrected Decimal PBT (1,000 Runs)`** to prove **`100.0000%`** equivalence across 1,000 randomized inputs and export the audit report (**`.md`** or **`.json`**).
@@ -51,11 +54,11 @@ Launch anytime—before or after resurrection—via **`See It Break Live →`** 
 
 All three legacy PL/pgSQL procedures are auto-registered in Live PostgreSQL 16 on container startup:
 
-| Benchmark | Domain | Core Legacy Logic |
-|---|---|---|
-| `legacy-corpses/payroll_1998.sql` | ERP-98 Payroll Batch | Overtime multipliers (`1.5x` / `2.0x`), progressive tax brackets, `ROUND(..., 2)` |
-| `legacy-corpses/invoice_tax_1998.sql` | ERP-98 Invoice & Tax | Tiered volume discounts (`5%` / `12%`), sales tax exemption, `ROUND(..., 2)` |
-| `legacy-corpses/loan_interest_1998.sql` | Bank-98 Loan Servicing | 365-day daily interest accrual, grace period, tiered late fees, `ROUND(..., 2)` |
+| Benchmark                               | Domain                 | Core Legacy Logic                                                                 |
+| --------------------------------------- | ---------------------- | --------------------------------------------------------------------------------- |
+| `legacy-corpses/payroll_1998.sql`       | ERP-98 Payroll Batch   | Overtime multipliers (`1.5x` / `2.0x`), progressive tax brackets, `ROUND(..., 2)` |
+| `legacy-corpses/invoice_tax_1998.sql`   | ERP-98 Invoice & Tax   | Tiered volume discounts (`5%` / `12%`), sales tax exemption, `ROUND(..., 2)`      |
+| `legacy-corpses/loan_interest_1998.sql` | Bank-98 Loan Servicing | 365-day daily interest accrual, grace period, tiered late fees, `ROUND(..., 2)`   |
 
 ---
 
@@ -67,19 +70,19 @@ Every guardrail in NecroSQL is enforced through native Kiro primitives—not fra
 - **Deterministic Steering Guardrails (`.kiro/steering/resurrection-guardrails.md`):** Enforces a strict Zero-Float policy (`Decimal.js` + `Decimal.ROUND_HALF_UP` + `Zod`) across all generated services.
 - **Automated PBT Agent Hooks (`.kiro/hooks/pbt-on-resurrect.kiro.hook`):** Automatically triggers `fast-check` differential verification against PostgreSQL 16 on changes inside `packages/resurrected-services/`.
 - **Custom Slash Workflow (`.kiro/prompts/resurrect-legacy.md`):** Chains AST extraction, EARS synthesis, service generation, and differential PBT verification in one repeatable workflow.
-- **MCP Server Integration (`.kiro/settings/mcp.json` + `packages/mcp-server`):** Exposes `extract_legacy_ast`, `run_legacy_oracle`, and `run_differential_pbt` directly to Kiro over JSON-RPC 2.0.
+- **MCP Server Integration (`.kiro/settings/mcp.json` + `packages/mcp-server`):** Exposes `extract_legacy_ast` and `compare_single_execution` (`necrosql-mcp-server`) directly to Kiro over stdio JSON-RPC 2.0.
 
 ---
 
 ## Monorepo Architecture
 
-| Workspace | Path | Role |
-|---|---|---|
-| `@necrosql/ast-extractor` | `packages/ast-extractor` | Deterministic PL/pgSQL AST, CFG branch, `ROUND`, & EARS rule extractor |
-| `@necrosql/resurrected-services` | `packages/resurrected-services` | Precision-safe `Decimal.js` + `Zod` services & shared env helper |
-| `@necrosql/pbt-verifier` | `packages/pbt-verifier` | `fast-check` CLI differential PBT runner against PostgreSQL 16 |
-| `@necrosql/mcp-server` | `packages/mcp-server` | JSON-RPC 2.0 MCP server exposing NecroSQL tools to Kiro |
-| `@necrosql/dashboard` | `apps/dashboard` | Modular HTTP server, REST APIs, and Light Enterprise SaaS UI |
+| Workspace                        | Path                            | Role                                                                   |
+| -------------------------------- | ------------------------------- | ---------------------------------------------------------------------- |
+| `@necrosql/ast-extractor`        | `packages/ast-extractor`        | Deterministic PL/pgSQL AST, CFG branch, `ROUND`, & EARS rule extractor |
+| `@necrosql/resurrected-services` | `packages/resurrected-services` | Precision-safe `Decimal.js` + `Zod` services & shared env helper       |
+| `@necrosql/pbt-verifier`         | `packages/pbt-verifier`         | `fast-check` CLI differential PBT runner against PostgreSQL 16         |
+| `@necrosql/mcp-server`           | `packages/mcp-server`           | JSON-RPC 2.0 MCP server exposing NecroSQL tools to Kiro                |
+| `@necrosql/dashboard`            | `apps/dashboard`                | Modular HTTP server, REST APIs, and Light Enterprise SaaS UI           |
 
 ---
 
